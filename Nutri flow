@@ -1,0 +1,3550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#059669" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>NutriFlow — Diet Business Manager</title>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Supabase JS v2 CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <!-- jsPDF CDN (Free, Open-Source A4 PDF Generator) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <style>
+    :root {
+      --bg-page: #F6F7F9;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #F1F3F5;
+      --text-primary: #111827;
+      --text-secondary: #4B5563;
+      --text-muted: #6B7280;
+      --border: #E5E7EB;
+      --border-strong: #D1D5DB;
+      --accent: #059669;
+      --accent-hover: #047857;
+      --accent-soft: #ECFDF5;
+      --accent-border: #A7F3D0;
+      --danger: #DC2626;
+      --danger-soft: #FEF2F2;
+      --warning: #D97706;
+      --warning-soft: #FFFBEB;
+      --info: #2563EB;
+      --info-soft: #EFF6FF;
+      --whatsapp: #16A34A;
+      --whatsapp-soft: #F0FDF4;
+      --shadow-sm: 0 1px 2px rgba(17, 24, 39, 0.05);
+      --shadow-md: 0 4px 12px rgba(17, 24, 39, 0.08);
+      --shadow-lg: 0 12px 32px rgba(17, 24, 39, 0.16);
+      --radius-sm: 10px;
+      --radius-md: 14px;
+      --radius-lg: 18px;
+      --nav-height: 64px;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    [data-theme="dark"] {
+      --bg-page: #0B0F14;
+      --bg-surface: #131922;
+      --bg-subtle: #1C2430;
+      --text-primary: #F3F4F6;
+      --text-secondary: #CBD5E1;
+      --text-muted: #94A3B8;
+      --border: #232D3B;
+      --border-strong: #334155;
+      --accent: #10B981;
+      --accent-hover: #059669;
+      --accent-soft: rgba(16, 185, 129, 0.14);
+      --accent-border: rgba(16, 185, 129, 0.35);
+      --danger: #F87171;
+      --danger-soft: rgba(248, 113, 113, 0.14);
+      --warning: #FBBF24;
+      --warning-soft: rgba(251, 191, 36, 0.14);
+      --info: #60A5FA;
+      --info-soft: rgba(96, 165, 250, 0.14);
+      --whatsapp: #22C55E;
+      --whatsapp-soft: rgba(34, 197, 94, 0.14);
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+      --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.35);
+      --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.55);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg-page);
+      color: var(--text-primary);
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      overscroll-behavior-y: none;
+    }
+
+    .app-container {
+      width: 100%;
+      max-width: 440px;
+      min-height: 100dvh;
+      margin: 0 auto;
+      background: var(--bg-page);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+
+    @media (min-width: 460px) {
+      body { background: #E5E7EB; }
+      [data-theme="dark"] body { background: #05070A; }
+      .app-container {
+        box-shadow: 0 0 40px rgba(0, 0, 0, 0.08);
+        border-left: 1px solid var(--border);
+        border-right: 1px solid var(--border);
+      }
+    }
+
+    .hidden { display: none !important; }
+    .flex { display: flex; }
+    .flex-col { display: flex; flex-direction: column; }
+    .items-center { align-items: center; }
+    .justify-between { justify-content: space-between; }
+    .gap-4 { gap: 4px; }
+    .gap-6 { gap: 6px; }
+    .gap-8 { gap: 8px; }
+    .gap-10 { gap: 10px; }
+    .gap-12 { gap: 12px; }
+    .gap-16 { gap: 16px; }
+    .w-full { width: 100%; }
+    .text-muted { color: var(--text-muted); }
+    .text-secondary { color: var(--text-secondary); }
+    .text-accent { color: var(--accent); }
+    .text-danger { color: var(--danger); }
+    .text-xs { font-size: 11px; }
+    .text-sm { font-size: 12.5px; }
+    .text-base { font-size: 14px; }
+    .text-lg { font-size: 16px; }
+    .font-medium { font-weight: 500; }
+    .font-semibold { font-weight: 600; }
+    .font-bold { font-weight: 700; }
+    .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .mt-4 { margin-top: 4px; }
+    .mt-8 { margin-top: 8px; }
+    .mt-12 { margin-top: 12px; }
+    .mt-16 { margin-top: 16px; }
+    .mb-8 { margin-bottom: 8px; }
+    .mb-12 { margin-bottom: 12px; }
+
+    .top-loader {
+      position: fixed;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 440px;
+      height: 3px;
+      background: transparent;
+      z-index: 1000;
+      overflow: hidden;
+      pointer-events: none;
+    }
+    .top-loader.active::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      width: 45%;
+      background: var(--accent);
+      animation: indeterminate 1.1s infinite ease-in-out;
+    }
+    @keyframes indeterminate {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(300%); }
+    }
+
+    .main-content {
+      flex: 1;
+      padding: calc(12px + var(--safe-top)) 16px calc(var(--nav-height) + var(--safe-bottom) + 24px);
+    }
+    .main-content.no-nav {
+      padding-bottom: calc(28px + var(--safe-bottom));
+    }
+
+    .view {
+      display: none;
+      animation: fadeSlideIn 0.18s ease-out;
+    }
+    .view.active { display: block; }
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .brand-mark {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: 0.06em;
+      color: var(--text-primary);
+    }
+    .brand-dot {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .home-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .greeting-title {
+      font-size: 20px;
+      font-weight: 700;
+      margin: 6px 0 2px;
+      letter-spacing: -0.02em;
+    }
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+    .icon-btn:active {
+      transform: scale(0.95);
+      background: var(--bg-subtle);
+    }
+    .notif-badge {
+      position: absolute;
+      top: 7px;
+      right: 7px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--danger);
+      border: 1.5px solid var(--bg-surface);
+    }
+
+    .sub-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      margin: calc(-12px - var(--safe-top)) -16px 14px;
+      padding: calc(10px + var(--safe-top)) 14px 10px;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .sub-header-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .page-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      gap: 10px;
+    }
+    .page-title {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin: 0;
+    }
+
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      box-shadow: var(--shadow-sm);
+    }
+    .card + .card { margin-top: 10px; }
+    .card-soft {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .stat-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 13px 14px;
+      box-shadow: var(--shadow-sm);
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease;
+    }
+    .stat-card:active { transform: scale(0.98); }
+    .stat-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .stat-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+    .stat-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .stat-value {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+    }
+    .stat-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+
+    .section-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 18px 0 10px;
+    }
+    .section-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin: 0;
+    }
+    .text-link {
+      background: none;
+      border: none;
+      color: var(--accent);
+      font-weight: 600;
+      font-size: 12.5px;
+      padding: 4px 0;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .quick-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .quick-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 12px 8px;
+      border-radius: var(--radius-md);
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      font-size: 12px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+    .quick-btn:active {
+      transform: scale(0.96);
+      background: var(--bg-subtle);
+    }
+    .quick-btn.primary {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      height: 44px;
+      padding: 0 16px;
+      border-radius: 11px;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      cursor: pointer;
+      text-decoration: none;
+      transition: transform 0.12s ease, opacity 0.15s ease, background 0.15s ease;
+      white-space: nowrap;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-sm { height: 36px; padding: 0 12px; font-size: 12.5px; border-radius: 9px; }
+    .btn-primary { background: var(--accent); color: #FFFFFF; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-secondary { background: var(--bg-surface); color: var(--text-primary); border-color: var(--border-strong); }
+    .btn-soft { background: var(--bg-subtle); color: var(--text-primary); border-color: var(--border); }
+    .btn-accent-soft { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-border); }
+    .btn-whatsapp { background: var(--whatsapp); color: #FFFFFF; }
+    .btn-whatsapp-soft { background: var(--whatsapp-soft); color: var(--whatsapp); border-color: rgba(22, 163, 74, 0.25); }
+    .btn-danger-soft { background: var(--danger-soft); color: var(--danger); border-color: rgba(220, 38, 38, 0.2); }
+    .btn-danger { background: var(--danger); color: #FFFFFF; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+    .badge-paid { background: var(--accent-soft); color: var(--accent); }
+    .badge-partial { background: var(--warning-soft); color: var(--warning); }
+    .badge-pending { background: var(--danger-soft); color: var(--danger); }
+    .badge-active { background: var(--info-soft); color: var(--info); }
+    .badge-expired { background: var(--bg-subtle); color: var(--text-muted); }
+
+    .search-box {
+      position: relative;
+      margin-bottom: 10px;
+    }
+    .search-box i, .search-box svg {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+    .search-input {
+      width: 100%;
+      height: 42px;
+      padding: 0 36px 0 38px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+    .search-input:focus { border-color: var(--accent); }
+    .search-clear {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      width: 28px;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .chip-row {
+      display: flex;
+      gap: 7px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      margin-bottom: 12px;
+      scrollbar-width: none;
+    }
+    .chip-row::-webkit-scrollbar { display: none; }
+    .chip {
+      flex: 0 0 auto;
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .chip.active {
+      background: var(--text-primary);
+      color: var(--bg-surface);
+      border-color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .recent-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 0;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+    }
+    .recent-item:last-child { border-bottom: none; padding-bottom: 2px; }
+    .recent-item:first-child { padding-top: 2px; }
+
+    .avatar {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 700;
+      font-size: 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .client-card-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 12px;
+      padding-top: 11px;
+      border-top: 1px solid var(--border);
+    }
+
+    .detail-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px 12px;
+    }
+    .detail-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .detail-item.full { grid-column: 1 / -1; }
+    .detail-label {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .detail-value {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+      word-break: break-word;
+    }
+
+    .form-section {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .form-section-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin: 0 0 12px;
+    }
+    .form-group { margin-bottom: 12px; }
+    .form-group:last-child { margin-bottom: 0; }
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .form-label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 5px;
+    }
+    .form-label .req { color: var(--danger); }
+    .form-control {
+      width: 100%;
+      min-height: 42px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .form-control:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+    textarea.form-control {
+      min-height: 76px;
+      resize: vertical;
+      line-height: 1.45;
+    }
+    .form-error {
+      color: var(--danger);
+      font-size: 11.5px;
+      margin-top: 4px;
+      display: none;
+    }
+    .form-error.show { display: block; }
+    .form-hint {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .macro-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 7px;
+      margin-bottom: 12px;
+    }
+    .macro-box {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 6px;
+      text-align: center;
+    }
+    .macro-val { font-size: 14px; font-weight: 700; color: var(--text-primary); }
+    .macro-lbl { font-size: 10.5px; color: var(--text-muted); margin-top: 1px; }
+
+    .meal-block {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      margin-bottom: 8px;
+    }
+    .meal-block:last-child { margin-bottom: 0; }
+    .meal-name {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 440px;
+      height: calc(var(--nav-height) + var(--safe-bottom));
+      padding-bottom: var(--safe-bottom);
+      background: var(--bg-surface);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      z-index: 60;
+      box-shadow: 0 -2px 10px rgba(17, 24, 39, 0.04);
+    }
+    .nav-item {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-family: inherit;
+      font-size: 10.5px;
+      font-weight: 500;
+      cursor: pointer;
+      padding: 6px 2px;
+      position: relative;
+      transition: color 0.15s ease;
+    }
+    .nav-item.active {
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .nav-item.active::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 24%;
+      right: 24%;
+      height: 2.5px;
+      border-radius: 0 0 4px 4px;
+      background: var(--accent);
+    }
+
+    .sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.5);
+      z-index: 120;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      backdrop-filter: blur(2px);
+    }
+    .sheet-backdrop.open { display: flex; }
+    .sheet {
+      width: 100%;
+      max-width: 440px;
+      max-height: 90dvh;
+      background: var(--bg-surface);
+      border-radius: 20px 20px 0 0;
+      padding: 12px 16px calc(18px + var(--safe-bottom));
+      overflow-y: auto;
+      box-shadow: var(--shadow-lg);
+      animation: sheetUp 0.2s ease-out;
+    }
+    @keyframes sheetUp {
+      from { transform: translateY(40px); opacity: 0.4; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .sheet-handle {
+      width: 38px;
+      height: 4px;
+      border-radius: 99px;
+      background: var(--border-strong);
+      margin: 0 auto 12px;
+    }
+    .sheet-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .sheet-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .dialog-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      z-index: 200;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      backdrop-filter: blur(2px);
+    }
+    .dialog-backdrop.open { display: flex; }
+    .dialog-box {
+      width: 100%;
+      max-width: 340px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: var(--shadow-lg);
+    }
+
+    .toast-container {
+      position: fixed;
+      top: calc(12px + var(--safe-top));
+      left: 50%;
+      transform: translateX(-50%);
+      width: calc(100% - 32px);
+      max-width: 408px;
+      z-index: 300;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .toast {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: #111827;
+      color: #FFFFFF;
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: var(--shadow-md);
+      animation: toastIn 0.2s ease-out;
+    }
+    .toast.success { background: #065F46; }
+    .toast.error { background: #991B1B; }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(-10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 36px 18px;
+      background: var(--bg-surface);
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-md);
+    }
+    .empty-icon {
+      width: 46px;
+      height: 46px;
+      border-radius: 14px;
+      background: var(--bg-subtle);
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 10px;
+    }
+
+    .auth-screen {
+      min-height: 100dvh;
+      padding: calc(28px + var(--safe-top)) 20px calc(28px + var(--safe-bottom));
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .auth-logo-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      margin-bottom: 24px;
+    }
+    .auth-badge {
+      width: 52px;
+      height: 52px;
+      border-radius: 15px;
+      background: var(--accent);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 12px;
+      box-shadow: 0 8px 20px rgba(5, 150, 105, 0.28);
+    }
+
+    .code-box {
+      background: #0F172A;
+      color: #E2E8F0;
+      padding: 12px;
+      border-radius: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px;
+      line-height: 1.5;
+      overflow-x: auto;
+      white-space: pre;
+      margin: 8px 0;
+    }
+
+    .progress-track {
+      height: 6px;
+      border-radius: 99px;
+      background: var(--bg-subtle);
+      overflow: hidden;
+      margin-top: 8px;
+    }
+    .progress-fill {
+      height: 100%;
+      border-radius: 99px;
+      background: var(--accent);
+      transition: width 0.3s ease;
+    }
+
+    .logo-preview {
+      width: 54px;
+      height: 54px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      object-fit: cover;
+      background: var(--bg-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .logo-preview img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .profile-action-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 12px 0;
+    }
+  </style>
+</head>
+<body>
+  <div id="top-loader" class="top-loader"></div>
+  <div id="toast-container" class="toast-container"></div>
+
+  <div class="app-container">
+
+    <!-- ==================== AUTH / SETUP SCREEN ==================== -->
+    <div id="auth-screen" class="auth-screen">
+      <div class="auth-logo-wrap">
+        <div class="auth-badge"><i data-lucide="leaf" width="26" height="26"></i></div>
+        <h1 style="margin:0;font-size:22px;font-weight:700;letter-spacing:0.04em;">NUTRIFLOW</h1>
+        <p class="text-muted text-sm mt-4" style="margin-bottom:0;">Mobile Diet Business Management</p>
+      </div>
+
+      <div id="config-warning" class="card mb-12 hidden" style="border-color: var(--warning); background: var(--warning-soft);">
+        <div class="flex items-center gap-8">
+          <i data-lucide="alert-triangle" width="18" height="18" style="color:var(--warning);flex-shrink:0;"></i>
+          <div class="text-sm">
+            <strong>Supabase not configured.</strong> Enter your Project URL and Publishable Key below or in <code>index.html</code>.
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="flex items-center justify-between mb-12">
+          <h2 id="auth-heading" style="margin:0;font-size:16px;font-weight:700;">Admin Sign In</h2>
+          <button type="button" id="toggle-auth-mode" class="text-link">Create Admin Account</button>
+        </div>
+
+        <form id="auth-form" novalidate>
+          <div class="form-group">
+            <label class="form-label" for="auth-email">Email <span class="req">*</span></label>
+            <input id="auth-email" type="email" class="form-control" placeholder="nutritionist@clinic.com" autocomplete="email" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="auth-password">Password <span class="req">*</span></label>
+            <input id="auth-password" type="password" class="form-control" placeholder="Minimum 6 characters" autocomplete="current-password" required />
+          </div>
+          <button type="submit" id="auth-submit-btn" class="btn btn-primary w-full mt-8">
+            <i data-lucide="log-in" width="16" height="16"></i>
+            <span>Sign In</span>
+          </button>
+        </form>
+
+        <div class="divider"></div>
+
+        <details id="supabase-setup-details">
+          <summary class="text-sm font-semibold text-secondary" style="cursor:pointer;user-select:none;">
+            Supabase Connection Settings
+          </summary>
+          <div class="mt-12">
+            <div class="form-group">
+              <label class="form-label" for="setup-sb-url">Supabase URL</label>
+              <input id="setup-sb-url" type="url" class="form-control" placeholder="https://xxxx.supabase.co" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="setup-sb-key">Supabase Publishable / Anon Key</label>
+              <input id="setup-sb-key" type="text" class="form-control" placeholder="sb_publishable_..." />
+              <div class="form-hint">Never enter a service_role key in the browser.</div>
+            </div>
+            <button type="button" id="save-setup-keys-btn" class="btn btn-secondary btn-sm w-full">
+              Save Connection
+            </button>
+          </div>
+        </details>
+      </div>
+    </div>
+
+    <!-- ==================== MAIN APP SHELL ==================== -->
+    <div id="app-shell" class="hidden">
+      <main id="main-content" class="main-content">
+
+        <!-- 1. HOME VIEW -->
+        <section id="view-home" class="view active">
+          <header class="home-header">
+            <div>
+              <div class="brand-mark">
+                <span class="brand-dot"><i data-lucide="leaf" width="15" height="15"></i></span>
+                <span id="home-brand-name">NUTRIFLOW</span>
+              </div>
+              <h1 id="home-greeting" class="greeting-title">Good morning</h1>
+              <div id="home-date" class="text-sm text-muted">Loading date...</div>
+            </div>
+            <div class="flex gap-8">
+              <button type="button" id="btn-refresh" class="icon-btn" title="Sync data" aria-label="Sync data">
+                <i data-lucide="refresh-cw" width="18" height="18"></i>
+              </button>
+              <button type="button" id="btn-notifications" class="icon-btn" title="Notifications" aria-label="Notifications">
+                <i data-lucide="bell" width="18" height="18"></i>
+                <span id="notif-dot" class="notif-badge hidden"></span>
+              </button>
+            </div>
+          </header>
+
+          <!-- 4 Compact Statistics -->
+          <div class="stats-grid">
+            <div class="stat-card" data-stat-nav="clients-all">
+              <div class="stat-top">
+                <span class="stat-label">Total Clients</span>
+                <span class="stat-icon" style="background:var(--info-soft);color:var(--info);">
+                  <i data-lucide="users" width="15" height="15"></i>
+                </span>
+              </div>
+              <div id="stat-total" class="stat-value">0</div>
+              <div class="stat-sub">Registered</div>
+            </div>
+
+            <div class="stat-card" data-stat-nav="clients-active">
+              <div class="stat-top">
+                <span class="stat-label">Active Clients</span>
+                <span class="stat-icon" style="background:var(--accent-soft);color:var(--accent);">
+                  <i data-lucide="activity" width="15" height="15"></i>
+                </span>
+              </div>
+              <div id="stat-active" class="stat-value">0</div>
+              <div class="stat-sub">Valid plans</div>
+            </div>
+
+            <div class="stat-card" data-stat-nav="clients-paid">
+              <div class="stat-top">
+                <span class="stat-label">Paid</span>
+                <span class="stat-icon" style="background:var(--accent-soft);color:var(--accent);">
+                  <i data-lucide="check-circle-2" width="15" height="15"></i>
+                </span>
+              </div>
+              <div id="stat-paid" class="stat-value">0</div>
+              <div id="stat-paid-amt" class="stat-sub">₹0 collected</div>
+            </div>
+
+            <div class="stat-card" data-stat-nav="clients-pending">
+              <div class="stat-top">
+                <span class="stat-label">Pending</span>
+                <span class="stat-icon" style="background:var(--danger-soft);color:var(--danger);">
+                  <i data-lucide="clock" width="15" height="15"></i>
+                </span>
+              </div>
+              <div id="stat-pending" class="stat-value">0</div>
+              <div id="stat-pending-amt" class="stat-sub">₹0 due</div>
+            </div>
+          </div>
+
+          <!-- Quick Actions -->
+          <div class="section-row" style="margin-top:0;">
+            <h2 class="section-title">Quick Actions</h2>
+          </div>
+          <div class="quick-grid">
+            <button type="button" id="qa-add-client" class="quick-btn primary">
+              <i data-lucide="user-plus" width="19" height="19"></i>
+              <span>Add Client</span>
+            </button>
+            <button type="button" id="qa-view-pending" class="quick-btn">
+              <i data-lucide="indian-rupee" width="19" height="19"></i>
+              <span>View Pending</span>
+            </button>
+            <button type="button" id="qa-open-clients" class="quick-btn">
+              <i data-lucide="users" width="19" height="19"></i>
+              <span>Open Clients</span>
+            </button>
+          </div>
+
+          <!-- Recent Clients -->
+          <div class="section-row">
+            <h2 class="section-title">Recent Clients</h2>
+            <button type="button" id="home-see-all" class="text-link">See all</button>
+          </div>
+          <div id="home-recent-list"></div>
+        </section>
+
+        <!-- 2. CLIENTS VIEW -->
+        <section id="view-clients" class="view">
+          <div class="page-header">
+            <h1 class="page-title">Clients</h1>
+            <button type="button" id="btn-add-client-top" class="btn btn-primary btn-sm">
+              <i data-lucide="plus" width="16" height="16"></i>
+              <span>Add Client</span>
+            </button>
+          </div>
+
+          <div class="search-box">
+            <i data-lucide="search" width="16" height="16"></i>
+            <input id="client-search" type="search" class="search-input" placeholder="Search by name or phone..." />
+            <button type="button" id="client-search-clear" class="search-clear hidden" aria-label="Clear search">
+              <i data-lucide="x" width="15" height="15"></i>
+            </button>
+          </div>
+
+          <div id="client-filters" class="chip-row">
+            <button type="button" class="chip active" data-filter="All">All</button>
+            <button type="button" class="chip" data-filter="Paid">Paid</button>
+            <button type="button" class="chip" data-filter="Pending">Pending</button>
+            <button type="button" class="chip" data-filter="Partially Paid">Partially Paid</button>
+            <button type="button" class="chip" data-filter="Active">Active</button>
+            <button type="button" class="chip" data-filter="Expired">Expired</button>
+          </div>
+
+          <div id="clients-list"></div>
+        </section>
+
+        <!-- 3. PAYMENTS VIEW -->
+        <section id="view-payments" class="view">
+          <div class="page-header">
+            <h1 class="page-title">Payments</h1>
+            <span id="payments-summary-pill" class="badge badge-paid">₹0</span>
+          </div>
+
+          <div class="search-box">
+            <i data-lucide="search" width="16" height="16"></i>
+            <input id="payment-search" type="search" class="search-input" placeholder="Search client payments..." />
+          </div>
+
+          <div id="payment-filters" class="chip-row">
+            <button type="button" class="chip active" data-pfilter="All">All</button>
+            <button type="button" class="chip" data-pfilter="Pending">Pending</button>
+            <button type="button" class="chip" data-pfilter="Partially Paid">Partially Paid</button>
+            <button type="button" class="chip" data-pfilter="Paid">Paid</button>
+          </div>
+
+          <div id="payments-list"></div>
+        </section>
+
+        <!-- 4. DIET PLANS VIEW -->
+        <section id="view-diet-plans" class="view">
+          <div class="page-header">
+            <h1 class="page-title">Diet Plans</h1>
+            <span id="diet-count-pill" class="badge badge-active">0 Plans</span>
+          </div>
+
+          <div class="search-box">
+            <i data-lucide="search" width="16" height="16"></i>
+            <input id="diet-search" type="search" class="search-input" placeholder="Search client diet plans..." />
+          </div>
+
+          <div id="diet-plans-list"></div>
+        </section>
+
+        <!-- 5. SETTINGS VIEW -->
+        <section id="view-settings" class="view">
+          <div class="page-header">
+            <h1 class="page-title">Settings</h1>
+            <span class="badge badge-active">IST • INR</span>
+          </div>
+
+          <form id="settings-form">
+            <div class="form-section">
+              <h2 class="form-section-title">Business Profile</h2>
+              <div class="flex items-center gap-12 mb-12">
+                <div id="settings-logo-preview" class="logo-preview">
+                  <i data-lucide="image" width="20" height="20" class="text-muted"></i>
+                </div>
+                <div style="flex:1;">
+                  <label class="btn btn-soft btn-sm" style="display:inline-flex;">
+                    <i data-lucide="upload" width="14" height="14"></i>
+                    <span>Upload Logo</span>
+                    <input id="set-logo-file" type="file" accept="image/*" class="hidden" />
+                  </label>
+                  <button type="button" id="btn-remove-logo" class="text-link text-danger" style="margin-left:10px;font-size:12px;">Remove</button>
+                  <div class="form-hint">Used on A4 PDF invoices.</div>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="set-business-name">Business Name</label>
+                <input id="set-business-name" type="text" class="form-control" placeholder="NutriFlow Diet Clinic" />
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label" for="set-business-phone">Business Phone</label>
+                  <input id="set-business-phone" type="tel" class="form-control" placeholder="+91 98765 43210" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="set-currency">Currency</label>
+                  <input id="set-currency" type="text" class="form-control" value="INR (₹)" readonly />
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="set-business-email">Business Email</label>
+                <input id="set-business-email" type="email" class="form-control" placeholder="hello@nutriflow.in" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="set-business-address">Business Address</label>
+                <textarea id="set-business-address" class="form-control" placeholder="Clinic address for invoices"></textarea>
+              </div>
+            </div>
+
+            <div class="form-section">
+              <h2 class="form-section-title">Preferences</h2>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label" for="set-theme">Theme</label>
+                  <select id="set-theme" class="form-control">
+                    <option value="light">Minimal Light</option>
+                    <option value="dark">Charcoal Dark</option>
+                    <option value="system">System Default</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Timezone</label>
+                  <input type="text" class="form-control" value="Asia/Kolkata (IST)" readonly />
+                </div>
+              </div>
+              <button type="submit" id="btn-save-settings" class="btn btn-primary w-full mt-4">
+                <i data-lucide="save" width="16" height="16"></i>
+                <span>Save Business Settings</span>
+              </button>
+            </div>
+          </form>
+
+          <!-- Supabase Connection -->
+          <div class="form-section">
+            <h2 class="form-section-title">Supabase Cloud Storage</h2>
+            <div class="form-group">
+              <label class="form-label" for="set-sb-url">Supabase URL</label>
+              <input id="set-sb-url" type="url" class="form-control" placeholder="https://xxxx.supabase.co" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="set-sb-key">Supabase Publishable Key</label>
+              <input id="set-sb-key" type="text" class="form-control" placeholder="Publishable / Anon key only" />
+              <div class="form-hint">Protected by Row-Level Security (RLS). Never use service-role keys in browser code.</div>
+            </div>
+            <button type="button" id="btn-update-sb" class="btn btn-secondary btn-sm w-full">
+              Update Connection &amp; Reload
+            </button>
+          </div>
+
+          <!-- Muse AI Integration Ready -->
+          <div class="form-section">
+            <div class="flex items-center justify-between mb-8">
+              <h2 class="form-section-title" style="margin:0;">Muse AI Integration</h2>
+              <span class="badge badge-paid">API Ready</span>
+            </div>
+            <p class="text-sm text-secondary" style="margin:0 0 10px;">
+              Muse connects exclusively via a secure server-side Supabase Edge Function using its own backend token. No private keys are stored in this browser app.
+            </p>
+            <div class="card-soft mb-12">
+              <div class="detail-label">Server-Side Endpoint</div>
+              <div id="muse-endpoint-display" class="text-xs font-semibold mt-4" style="word-break:break-all;font-family:monospace;">—</div>
+              <div class="divider"></div>
+              <div class="text-xs text-secondary">
+                <strong>Read Access:</strong> Client ID, Name, WhatsApp, Diet info, Payment status, Subscription status, Current diet plan, Approved notes.<br />
+                <strong>Write Access:</strong> Submit check-ins only.<br />
+                <strong>Blocked:</strong> Changing payment status, modifying payments, deleting clients.
+              </div>
+            </div>
+            <button type="button" id="btn-open-muse-spec" class="btn btn-accent-soft btn-sm w-full">
+              <i data-lucide="shield-check" width="15" height="15"></i>
+              <span>View Secure Integration Spec</span>
+            </button>
+          </div>
+
+          <!-- Account & Logout -->
+          <div class="form-section">
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="text-xs text-muted">Signed in as</div>
+                <div id="settings-user-email" class="text-sm font-semibold">—</div>
+              </div>
+              <button type="button" id="btn-logout" class="btn btn-danger-soft btn-sm">
+                <i data-lucide="log-out" width="15" height="15"></i>
+                <span>Logout</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. ADD / EDIT CLIENT SUB-VIEW -->
+        <section id="view-client-form" class="view">
+          <div class="sub-header">
+            <button type="button" class="icon-btn" data-back="true" aria-label="Go back">
+              <i data-lucide="arrow-left" width="18" height="18"></i>
+            </button>
+            <div id="client-form-title" class="sub-header-title">Add New Client</div>
+          </div>
+
+          <form id="client-form" novalidate>
+            <input type="hidden" id="cf-id" />
+
+            <div class="form-section">
+              <h2 class="form-section-title">Personal Details</h2>
+              <div class="form-group">
+                <label class="form-label" for="cf-name">Full Name <span class="req">*</span></label>
+                <input id="cf-name" type="text" class="form-control" placeholder="e.g., Ananya Nair" required />
+                <div id="err-cf-name" class="form-error">Please enter the client's full name.</div>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="cf-phone">WhatsApp Number <span class="req">*</span></label>
+                <input id="cf-phone" type="tel" class="form-control" placeholder="10-digit mobile e.g. 9876543210" required />
+                <div id="err-cf-phone" class="form-error">Enter a valid 10-15 digit WhatsApp number.</div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label" for="cf-age">Age</label>
+                  <input id="cf-age" type="number" min="1" max="120" class="form-control" placeholder="28" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="cf-location">Location</label>
+                  <input id="cf-location" type="text" class="form-control" placeholder="Kozhikode, Kerala" />
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label" for="cf-height">Height (cm)</label>
+                  <input id="cf-height" type="text" class="form-control" placeholder="165 cm" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="cf-current-weight">Current Weight (kg)</label>
+                  <input id="cf-current-weight" type="number" step="0.1" min="1" class="form-control" placeholder="72.5" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="cf-target-weight">Target Weight (kg)</label>
+                <input id="cf-target-weight" type="number" step="0.1" min="1" class="form-control" placeholder="62.0" />
+              </div>
+            </div>
+
+            <div class="form-section">
+              <h2 class="form-section-title">Diet Profile</h2>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label" for="cf-goal">Goal</label>
+                  <select id="cf-goal" class="form-control">
+                    <option value="Weight Loss">Weight Loss</option>
+                    <option value="Weight Gain">Weight Gain</option>
+                    <option value="Muscle Building">Muscle Building</option>
+                    <option value="PCOS / Hormonal">PCOS / Hormonal</option>
+                    <option value="Diabetes Care">Diabetes Care</option>
+                    <option value="Thyroid Support">Thyroid Support</option>
+                    <option value="Postpartum Care">Postpartum Care</option>
+                    <option value="Maintenance">Maintenance</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="cf-diet-pref">Dietary Preference</label>
+                  <select id="cf-diet-pref" class="form-control">
+                    <option value="Non-Vegetarian">Non-Vegetarian</option>
+                    <option value="Vegetarian">Vegetarian</option>
+                    <option value="Eggetarian">Eggetarian</option>
+                    <option value="Vegan">Vegan</option>
+                    <option value="Jain">Jain</option>
+                    <option value="Pescatarian">Pescatarian</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="cf-allergies">Allergies / Medical Notes</label>
+                <input id="cf-allergies" type="text" class="form-control" placeholder="e.g., Lactose, Peanuts, None" />
+              </div>
+            </div>
+
+            <div class="form-section">
+              <h2 class="form-section-title">Package &amp; Subscription</h2>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label" for="cf-package-name">Package Name <span class="req">*</span></label>
+                  <input id="cf-package-name" type="text" class="form-control" placeholder="3-Month Reset" required />
+                  <div id="err-cf-package" class="form-error">Enter a package name.</div>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="cf-package-price">Package Price (₹) <span class="req">*</span></label>
+                  <input id="cf-package-price" type="number" min="0" step="1" class="form-control" placeholder="6000" required />
+                  <div id="err-cf-price" class="form-error">Enter a valid amount.</div>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label" for="cf-joining-date">Joining Date <span class="req">*</span></label>
+                  <input id="cf-joining-date" type="date" class="form-control" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="cf-expiry-date">Expiry Date <span class="req">*</span></label>
+                  <input id="cf-expiry-date" type="date" class="form-control" required />
+                </div>
+              </div>
+              <div id="err-cf-dates" class="form-error">Expiry date must be on or after joining date.</div>
+              <div class="form-group mt-12">
+                <label class="form-label" for="cf-notes">Approved Notes</label>
+                <textarea id="cf-notes" class="form-control" placeholder="Lifestyle, routine, or special instructions..."></textarea>
+              </div>
+            </div>
+
+            <button type="submit" id="cf-save-btn" class="btn btn-primary w-full">
+              <i data-lucide="check" width="17" height="17"></i>
+              <span>Save Client</span>
+            </button>
+          </form>
+        </section>
+
+        <!-- 7. CLIENT PROFILE SUB-VIEW -->
+        <section id="view-client-profile" class="view">
+          <div class="sub-header">
+            <button type="button" class="icon-btn" data-back="true" aria-label="Go back">
+              <i data-lucide="arrow-left" width="18" height="18"></i>
+            </button>
+            <div id="profile-header-name" class="sub-header-title">Client Profile</div>
+            <button type="button" id="profile-delete-btn" class="icon-btn" style="color:var(--danger);" title="Delete Client" aria-label="Delete Client">
+              <i data-lucide="trash-2" width="17" height="17"></i>
+            </button>
+          </div>
+          <div id="client-profile-body"></div>
+        </section>
+
+        <!-- 8. DIET PLAN DETAIL SUB-VIEW -->
+        <section id="view-diet-detail" class="view">
+          <div class="sub-header">
+            <button type="button" class="icon-btn" data-back="true" aria-label="Go back">
+              <i data-lucide="arrow-left" width="18" height="18"></i>
+            </button>
+            <div id="diet-detail-title" class="sub-header-title">Diet Plan</div>
+            <button type="button" id="btn-edit-diet-top" class="btn btn-primary btn-sm">
+              <i data-lucide="plus" width="15" height="15"></i>
+              <span>Update</span>
+            </button>
+          </div>
+          <div id="diet-detail-body"></div>
+        </section>
+
+        <!-- 9. ADD / EDIT DIET PLAN SUB-VIEW -->
+        <section id="view-diet-form" class="view">
+          <div class="sub-header">
+            <button type="button" class="icon-btn" data-back="true" aria-label="Go back">
+              <i data-lucide="arrow-left" width="18" height="18"></i>
+            </button>
+            <div id="diet-form-title" class="sub-header-title">Assign Diet Plan</div>
+          </div>
+
+          <form id="diet-form" novalidate>
+            <input type="hidden" id="df-client-id" />
+
+            <div class="form-section">
+              <h2 class="form-section-title">Daily Targets (Macros)</h2>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label" for="df-calories">Calories (kcal) <span class="req">*</span></label>
+                  <input id="df-calories" type="number" min="0" class="form-control" placeholder="1600" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="df-protein">Protein (g)</label>
+                  <input id="df-protein" type="number" min="0" class="form-control" placeholder="95" />
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label" for="df-carbs">Carbohydrates (g)</label>
+                  <input id="df-carbs" type="number" min="0" class="form-control" placeholder="160" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="df-fats">Fats (g)</label>
+                  <input id="df-fats" type="number" min="0" class="form-control" placeholder="50" />
+                </div>
+              </div>
+            </div>
+
+            <div class="form-section">
+              <h2 class="form-section-title">Meal Plan &amp; Food Quantities</h2>
+              <div class="form-group">
+                <label class="form-label" for="df-breakfast">Breakfast <span class="req">*</span></label>
+                <textarea id="df-breakfast" class="form-control" placeholder="e.g., 2 egg whites + 1 whole egg omelette, 2 multigrain toasts, black coffee" required></textarea>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="df-lunch">Lunch <span class="req">*</span></label>
+                <textarea id="df-lunch" class="form-control" placeholder="e.g., 1 cup brown rice (150g cooked), 120g grilled chicken/paneer, 1 bowl salad" required></textarea>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="df-snack">Evening Snack</label>
+                <textarea id="df-snack" class="form-control" placeholder="e.g., 1 cup green tea + 30g roasted chana or 1 apple"></textarea>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="df-dinner">Dinner <span class="req">*</span></label>
+                <textarea id="df-dinner" class="form-control" placeholder="e.g., 2 phulkas (60g wheat flour), 1 bowl dal, stir-fried veggies" required></textarea>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="df-quantities">Food Quantities &amp; Portion Guide</label>
+                <textarea id="df-quantities" class="form-control" placeholder="e.g., Cooking oil max 2 tsp/day, Water 3L/day, Weigh protein raw"></textarea>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="df-instructions">General Instructions</label>
+                <textarea id="df-instructions" class="form-control" placeholder="Meal timings, hydration, supplements, sleep, walking goal..."></textarea>
+              </div>
+            </div>
+
+            <div class="card-soft mb-12 text-xs text-muted">
+              Saving creates a new approved version in Supabase while keeping all previous plan versions intact.
+            </div>
+
+            <button type="submit" id="df-save-btn" class="btn btn-primary w-full">
+              <i data-lucide="check" width="17" height="17"></i>
+              <span>Save Approved Diet Plan</span>
+            </button>
+          </form>
+        </section>
+
+      </main>
+
+      <!-- FIXED BOTTOM NAVIGATION -->
+      <nav id="bottom-nav" class="bottom-nav" aria-label="Main navigation">
+        <button type="button" class="nav-item active" data-tab="home">
+          <i data-lucide="home" width="20" height="20"></i>
+          <span>Home</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="clients">
+          <i data-lucide="users" width="20" height="20"></i>
+          <span>Clients</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="payments">
+          <i data-lucide="indian-rupee" width="20" height="20"></i>
+          <span>Payments</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="diet-plans">
+          <i data-lucide="utensils" width="20" height="20"></i>
+          <span>Diet Plans</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="settings">
+          <i data-lucide="settings" width="20" height="20"></i>
+          <span>Settings</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- ==================== PAYMENT BOTTOM SHEET ==================== -->
+  <div id="sheet-payment" class="sheet-backdrop">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <div>
+          <h3 id="ps-client-name" class="sheet-title">Payment</h3>
+          <div id="ps-package-name" class="text-xs text-muted">Package</div>
+        </div>
+        <button type="button" class="icon-btn" data-close-sheet="sheet-payment" aria-label="Close">
+          <i data-lucide="x" width="18" height="18"></i>
+        </button>
+      </div>
+      <div id="ps-body"></div>
+    </div>
+  </div>
+
+  <!-- ==================== NOTIFICATIONS BOTTOM SHEET ==================== -->
+  <div id="sheet-notifications" class="sheet-backdrop">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <h3 class="sheet-title">Alerts &amp; Reminders</h3>
+        <button type="button" class="icon-btn" data-close-sheet="sheet-notifications" aria-label="Close">
+          <i data-lucide="x" width="18" height="18"></i>
+        </button>
+      </div>
+      <div id="notif-body"></div>
+    </div>
+  </div>
+
+  <!-- ==================== MUSE INTEGRATION SPEC SHEET ==================== -->
+  <div id="sheet-muse" class="sheet-backdrop">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <h3 class="sheet-title">Muse AI Secure Integration</h3>
+        <button type="button" class="icon-btn" data-close-sheet="sheet-muse" aria-label="Close">
+          <i data-lucide="x" width="18" height="18"></i>
+        </button>
+      </div>
+      <p class="text-sm text-secondary" style="margin-top:0;">
+        Deploy a Supabase Edge Function named <code>muse-bridge</code> with a server-only secret (<code>MUSE_API_SECRET</code>). Never embed service-role keys or Muse secrets in <code>index.html</code>.
+      </p>
+      <div class="detail-label">1. Read Client Context (GET)</div>
+      <div class="code-box" id="muse-spec-get"></div>
+      <div class="detail-label mt-12">2. Submit Check-in (POST)</div>
+      <div class="code-box" id="muse-spec-post"></div>
+      <div class="card-soft mt-12 text-xs text-secondary">
+        <strong>Security Boundary:</strong> The Edge Function validates <code>Authorization: Bearer &lt;MUSE_API_SECRET&gt;</code>, enforces an allowlist of returned fields, writes only to <code>checkins</code>, and exposes zero endpoints to modify <code>payment_status</code>, edit <code>payments</code>, or delete <code>clients</code>.
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CONFIRMATION DIALOG ==================== -->
+  <div id="modal-confirm" class="dialog-backdrop">
+    <div class="dialog-box">
+      <h3 id="confirm-title" style="margin:0 0 6px;font-size:16px;font-weight:700;">Confirm Action</h3>
+      <p id="confirm-msg" class="text-sm text-secondary" style="margin:0 0 16px;">Are you sure?</p>
+      <div class="flex gap-8">
+        <button type="button" id="confirm-cancel" class="btn btn-secondary btn-sm w-full">Cancel</button>
+        <button type="button" id="confirm-ok" class="btn btn-danger btn-sm w-full">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /********************************************************************
+     *  NUTRIFLOW CONFIGURATION
+     *  Configured with your Supabase Project URL and Publishable Key.
+     *  SECURITY WARNING: NEVER place a Supabase service_role key,
+     *  database password, or private Muse credentials in this file.
+     ********************************************************************/
+    const DEFAULT_CONFIG = {
+      SUPABASE_URL: 'https://rjkgtczatcsnewdrzfmc.supabase.co',
+      SUPABASE_ANON_KEY: 'sb_publishable_skjYyYNVmy67FAlqDJdTKQ_jGB4hv8_'
+    };
+
+    /********************************************************************
+     *  APPLICATION CORE
+     ********************************************************************/
+    (() => {
+      'use strict';
+
+      const TIMEZONE = 'Asia/Kolkata';
+      const CONN_STORAGE_KEY = 'nutriflow_sb_conn_v1';
+      const THEME_STORAGE_KEY = 'nutriflow_theme_v1';
+
+      let sb = null;
+      let currentUser = null;
+      let isSignUpMode = false;
+
+      const state = {
+        clients: [],
+        payments: [],
+        dietPlans: [],
+        invoices: [],
+        checkins: [],
+        settings: {
+          businessName: 'NutriFlow Diet Clinic',
+          businessPhone: '',
+          businessEmail: '',
+          businessAddress: '',
+          businessLogo: '',
+          currency: 'INR',
+          theme: 'light'
+        },
+        ui: {
+          activeTab: 'home',
+          currentView: 'home',
+          backStack: [],
+          clientSearch: '',
+          clientFilter: 'All',
+          paymentSearch: '',
+          paymentFilter: 'All',
+          dietSearch: '',
+          selectedClientId: null
+        }
+      };
+
+      const $ = (id) => document.getElementById(id);
+      const esc = (str) => {
+        if (str === null || str === undefined) return '';
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      };
+
+      function refreshIcons() {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      }
+
+      let loadingCount = 0;
+      function setLoading(active) {
+        loadingCount = Math.max(0, loadingCount + (active ? 1 : -1));
+        $('top-loader').classList.toggle('active', loadingCount > 0);
+      }
+
+      function showToast(message, type = 'info') {
+        const container = $('toast-container');
+        const el = document.createElement('div');
+        el.className = `toast ${type}`;
+        const icon = type === 'success' ? 'check-circle-2' : type === 'error' ? 'alert-circle' : 'info';
+        el.innerHTML = `<i data-lucide="${icon}" width="17" height="17" style="flex-shrink:0;"></i><span>${esc(message)}</span>`;
+        container.appendChild(el);
+        refreshIcons();
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transform = 'translateY(-8px)';
+          el.style.transition = 'all 0.2s ease';
+          setTimeout(() => el.remove(), 220);
+        }, 3200);
+      }
+
+      function confirmDialog(title, message, okLabel = 'Delete', danger = true) {
+        return new Promise((resolve) => {
+          $('confirm-title').textContent = title;
+          $('confirm-msg').textContent = message;
+          const okBtn = $('confirm-ok');
+          okBtn.textContent = okLabel;
+          okBtn.className = `btn btn-sm w-full ${danger ? 'btn-danger' : 'btn-primary'}`;
+          const backdrop = $('modal-confirm');
+          backdrop.classList.add('open');
+
+          const cleanup = (result) => {
+            backdrop.classList.remove('open');
+            okBtn.onclick = null;
+            $('confirm-cancel').onclick = null;
+            resolve(result);
+          };
+          okBtn.onclick = () => cleanup(true);
+          $('confirm-cancel').onclick = () => cleanup(false);
+        });
+      }
+
+      function getISTTodayISO() {
+        const parts = new Intl.DateTimeFormat('en-CA', {
+          timeZone: TIMEZONE,
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit'
+        }).formatToParts(new Date());
+        const map = Object.fromEntries(parts.map(p => [p.type, p.value]));
+        return `${map.year}-${map.month}-${map.day}`;
+      }
+
+      function addDaysISO(isoDate, days) {
+        const [y, m, d] = isoDate.split('-').map(Number);
+        const dt = new Date(Date.UTC(y, m - 1, d + days));
+        return dt.toISOString().slice(0, 10);
+      }
+
+      function diffDaysFromToday(expiryISO) {
+        if (!expiryISO) return null;
+        const todayISO = getISTTodayISO();
+        const [ty, tm, td] = todayISO.split('-').map(Number);
+        const [ey, em, ed] = String(expiryISO).slice(0, 10).split('-').map(Number);
+        const tMs = Date.UTC(ty, tm - 1, td);
+        const eMs = Date.UTC(ey, em - 1, ed);
+        return Math.round((eMs - tMs) / 86400000);
+      }
+
+      function getISTGreeting() {
+        const hour = Number(new Intl.DateTimeFormat('en-GB', {
+          timeZone: TIMEZONE,
+          hour: '2-digit',
+          hour12: false
+        }).format(new Date()));
+        if (hour < 12) return 'Good morning';
+        if (hour < 17) return 'Good afternoon';
+        return 'Good evening';
+      }
+
+      function formatISTFullDate(dateObj = new Date()) {
+        return new Intl.DateTimeFormat('en-IN', {
+          timeZone: TIMEZONE,
+          weekday: 'short',
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric'
+        }).format(dateObj);
+      }
+
+      function formatDateDisplay(isoStr) {
+        if (!isoStr) return '—';
+        const clean = String(isoStr).slice(0, 10);
+        const [y, m, d] = clean.split('-').map(Number);
+        if (!y || !m || !d) return isoStr;
+        const dt = new Date(Date.UTC(y, m - 1, d));
+        return new Intl.DateTimeFormat('en-IN', {
+          timeZone: 'UTC',
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric'
+        }).format(dt);
+      }
+
+      function formatINR(amount) {
+        const num = Number(amount) || 0;
+        return '₹' + num.toLocaleString('en-IN', { maximumFractionDigits: 0 });
+      }
+
+      function formatWhatsAppUrl(phone, prefillText = '') {
+        let digits = String(phone || '').replace(/\D/g, '');
+        if (!digits) return '#';
+        if (digits.length === 11 && digits.startsWith('0')) {
+          digits = '91' + digits.slice(1);
+        } else if (digits.length === 10) {
+          digits = '91' + digits;
+        }
+        const base = `https://wa.me/${digits}`;
+        return prefillText ? `${base}?text=${encodeURIComponent(prefillText)}` : base;
+      }
+
+      function getInitials(name) {
+        const parts = String(name || '?').trim().split(/\s+/);
+        return ((parts[0]?.[0] || '') + (parts[1]?.[0] || '')).toUpperCase() || '?';
+      }
+
+      function isClientActive(client) {
+        const days = diffDaysFromToday(client.expiry_date);
+        return days !== null && days >= 0;
+      }
+
+      function computePaymentStatus(pkgPrice, paidAmt) {
+        const price = Math.max(0, Number(pkgPrice) || 0);
+        const paid = Math.max(0, Number(paidAmt) || 0);
+        if (price === 0 || paid >= price) return 'Paid';
+        if (paid > 0) return 'Partially Paid';
+        return 'Pending';
+      }
+
+      function paymentBadgeHtml(status) {
+        if (status === 'Paid') return '<span class="badge badge-paid">Paid</span>';
+        if (status === 'Partially Paid') return '<span class="badge badge-partial">Partially Paid</span>';
+        return '<span class="badge badge-pending">Pending</span>';
+      }
+
+      function applyTheme(pref) {
+        const mode = pref || 'light';
+        localStorage.setItem(THEME_STORAGE_KEY, mode);
+        if (mode === 'system') {
+          const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          document.documentElement.setAttribute('data-theme', prefersDark ? 'dark' : 'light');
+        } else {
+          document.documentElement.setAttribute('data-theme', mode);
+        }
+      }
+
+      function getActiveConfig() {
+        let saved = null;
+        try {
+          saved = JSON.parse(localStorage.getItem(CONN_STORAGE_KEY) || 'null');
+        } catch (_) {}
+        const url = (saved && saved.url) || DEFAULT_CONFIG.SUPABASE_URL;
+        const key = (saved && saved.key) || DEFAULT_CONFIG.SUPABASE_ANON_KEY;
+        const valid = Boolean(
+          url && key &&
+          url.startsWith('http') &&
+          !url.includes('YOUR_SUPABASE_URL') &&
+          !key.includes('YOUR_SUPABASE_ANON_KEY')
+        );
+        return { url, key, valid };
+      }
+
+      function initSupabase() {
+        const cfg = getActiveConfig();
+        $('setup-sb-url').value = cfg.valid ? cfg.url : '';
+        $('setup-sb-key').value = cfg.valid ? cfg.key : '';
+        $('set-sb-url').value = cfg.valid ? cfg.url : '';
+        $('set-sb-key').value = cfg.valid ? cfg.key : '';
+        $('config-warning').classList.toggle('hidden', cfg.valid);
+        if (!cfg.valid) {
+          $('supabase-setup-details').open = true;
+          sb = null;
+          return false;
+        }
+        try {
+          sb = window.supabase.createClient(cfg.url, cfg.key);
+          return true;
+        } catch (err) {
+          showToast('Invalid Supabase configuration: ' + err.message, 'error');
+          sb = null;
+          return false;
+        }
+      }
+
+      async function loadAllData(silent = false) {
+        if (!sb || !currentUser) return;
+        if (!silent) setLoading(true);
+        try {
+          const [cRes, pRes, dRes, iRes, chRes] = await Promise.all([
+            sb.from('clients').select('*').order('created_at', { ascending: false }),
+            sb.from('payments').select('*').order('payment_date', { ascending: false }),
+            sb.from('diet_plans').select('*').order('created_at', { ascending: false }),
+            sb.from('invoices').select('*').order('invoice_date', { ascending: false }),
+            sb.from('checkins').select('*').order('created_at', { ascending: false })
+          ]);
+
+          if (cRes.error) throw cRes.error;
+          if (pRes.error) throw pRes.error;
+          if (dRes.error) throw dRes.error;
+          if (iRes.error) throw iRes.error;
+          if (chRes.error) throw chRes.error;
+
+          state.clients = cRes.data || [];
+          state.payments = pRes.data || [];
+          state.dietPlans = dRes.data || [];
+          state.invoices = iRes.data || [];
+          state.checkins = chRes.data || [];
+
+          const metaSettings = currentUser?.user_metadata?.nutriflow_settings;
+          if (metaSettings && typeof metaSettings === 'object') {
+            state.settings = { ...state.settings, ...metaSettings };
+          }
+          applyTheme(state.settings.theme);
+
+          renderAll();
+        } catch (err) {
+          console.error(err);
+          showToast(err.message || 'Failed to sync data from Supabase', 'error');
+        } finally {
+          if (!silent) setLoading(false);
+        }
+      }
+
+      const MAIN_TABS = ['home', 'clients', 'payments', 'diet-plans', 'settings'];
+
+      function showView(viewName, { pushBack = false, isTab = false } = {}) {
+        if (isTab) {
+          state.ui.activeTab = viewName;
+          state.ui.backStack = [];
+        } else if (pushBack && state.ui.currentView !== viewName) {
+          state.ui.backStack.push(state.ui.currentView);
+        }
+
+        state.ui.currentView = viewName;
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        const target = $(`view-${viewName}`);
+        if (target) target.classList.add('active');
+
+        const isMain = MAIN_TABS.includes(viewName);
+        $('bottom-nav').classList.toggle('hidden', !isMain);
+        $('main-content').classList.toggle('no-nav', !isMain);
+
+        document.querySelectorAll('.nav-item').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.tab === state.ui.activeTab);
+        });
+
+        window.scrollTo({ top: 0, behavior: 'instant' });
+        refreshIcons();
+      }
+
+      function goBack() {
+        const prev = state.ui.backStack.pop();
+        if (prev) {
+          showView(prev, { isTab: MAIN_TABS.includes(prev) });
+        } else {
+          showView(state.ui.activeTab || 'home', { isTab: true });
+        }
+      }
+
+      function openSheet(id) {
+        $(id).classList.add('open');
+        refreshIcons();
+      }
+      function closeSheet(id) {
+        $(id).classList.remove('open');
+      }
+
+      function renderAll() {
+        renderHome();
+        renderClients();
+        renderPayments();
+        renderDietPlans();
+        renderSettings();
+        if (state.ui.currentView === 'client-profile' && state.ui.selectedClientId) {
+          renderClientProfile(state.ui.selectedClientId);
+        }
+        if (state.ui.currentView === 'diet-detail' && state.ui.selectedClientId) {
+          renderDietDetail(state.ui.selectedClientId);
+        }
+        refreshIcons();
+      }
+
+      function renderHome() {
+        $('home-brand-name').textContent = (state.settings.businessName || 'NUTRIFLOW').toUpperCase();
+        $('home-greeting').textContent = getISTGreeting();
+        $('home-date').textContent = formatISTFullDate();
+
+        const total = state.clients.length;
+        const active = state.clients.filter(isClientActive).length;
+        const paidClients = state.clients.filter(c => c.payment_status === 'Paid');
+        const pendingClients = state.clients.filter(c => c.payment_status !== 'Paid');
+
+        const totalCollected = state.clients.reduce((s, c) => s + (Number(c.paid_amount) || 0), 0);
+        const totalPendingAmt = state.clients.reduce((s, c) => {
+          const bal = Math.max(0, (Number(c.package_price) || 0) - (Number(c.paid_amount) || 0));
+          return s + bal;
+        }, 0);
+
+        $('stat-total').textContent = total;
+        $('stat-active').textContent = active;
+        $('stat-paid').textContent = paidClients.length;
+        $('stat-paid-amt').textContent = `${formatINR(totalCollected)} collected`;
+        $('stat-pending').textContent = pendingClients.length;
+        $('stat-pending-amt').textContent = `${formatINR(totalPendingAmt)} due`;
+
+        const alertCount = getAlerts().length;
+        $('notif-dot').classList.toggle('hidden', alertCount === 0);
+
+        const recent = state.clients.slice(0, 5);
+        const container = $('home-recent-list');
+        if (!recent.length) {
+          container.innerHTML = `
+            <div class="empty-state">
+              <div class="empty-icon"><i data-lucide="users" width="22" height="22"></i></div>
+              <div class="font-semibold mb-8">No clients yet</div>
+              <p class="text-sm text-muted" style="margin:0 0 14px;">Add your first diet client to start tracking payments, invoices, and diet plans.</p>
+              <button type="button" class="btn btn-primary btn-sm" id="empty-add-client">
+                <i data-lucide="user-plus" width="15" height="15"></i>
+                <span>Add First Client</span>
+              </button>
+            </div>
+          `;
+          const btn = $('empty-add-client');
+          if (btn) btn.onclick = () => openClientForm(null);
+          return;
+        }
+
+        container.innerHTML = `<div class="card">${recent.map(c => `
+          <div class="recent-item" data-open-profile="${esc(c.id)}">
+            <div class="flex items-center gap-10" style="min-width:0;flex:1;">
+              <div class="avatar">${esc(getInitials(c.name))}</div>
+              <div style="min-width:0;">
+                <div class="font-semibold truncate">${esc(c.name)}</div>
+                <div class="text-xs text-muted truncate">${esc(c.package_name || 'Standard Plan')} • ${formatINR(c.package_price)}</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-8">
+              ${paymentBadgeHtml(c.payment_status)}
+              <a href="${esc(formatWhatsAppUrl(c.phone))}" target="_blank" rel="noopener noreferrer"
+                 class="icon-btn" style="width:34px;height:34px;border-color:rgba(22,163,74,0.25);background:var(--whatsapp-soft);color:var(--whatsapp);"
+                 data-stop-prop="true" title="Open WhatsApp" aria-label="WhatsApp ${esc(c.name)}">
+                <i data-lucide="message-circle" width="16" height="16"></i>
+              </a>
+            </div>
+          </div>
+        `).join('')}</div>`;
+      }
+
+      function renderClients() {
+        const q = state.ui.clientSearch.trim().toLowerCase();
+        const filter = state.ui.clientFilter;
+
+        const filtered = state.clients.filter(c => {
+          const matchesSearch = !q ||
+            (c.name || '').toLowerCase().includes(q) ||
+            (c.phone || '').toLowerCase().includes(q);
+          if (!matchesSearch) return false;
+          if (filter === 'All') return true;
+          if (filter === 'Paid') return c.payment_status === 'Paid';
+          if (filter === 'Pending') return c.payment_status === 'Pending';
+          if (filter === 'Partially Paid') return c.payment_status === 'Partially Paid';
+          if (filter === 'Active') return isClientActive(c);
+          if (filter === 'Expired') return !isClientActive(c);
+          return true;
+        });
+
+        const container = $('clients-list');
+        if (!filtered.length) {
+          container.innerHTML = `
+            <div class="empty-state">
+              <div class="empty-icon"><i data-lucide="search-x" width="22" height="22"></i></div>
+              <div class="font-semibold">No matching clients</div>
+              <p class="text-sm text-muted mt-4" style="margin-bottom:0;">Try adjusting your search or filter.</p>
+            </div>
+          `;
+          return;
+        }
+
+        container.innerHTML = filtered.map(c => {
+          const active = isClientActive(c);
+          return `
+            <div class="card">
+              <div class="flex items-center justify-between gap-8">
+                <div class="flex items-center gap-10" style="min-width:0;">
+                  <div class="avatar">${esc(getInitials(c.name))}</div>
+                  <div style="min-width:0;">
+                    <div class="font-bold text-base truncate">${esc(c.name)}</div>
+                    <div class="text-xs text-muted">${esc(c.phone || '—')}</div>
+                  </div>
+                </div>
+                <div class="flex flex-col" style="align-items:flex-end;gap:4px;">
+                  ${paymentBadgeHtml(c.payment_status)}
+                  <span class="badge ${active ? 'badge-active' : 'badge-expired'}">${active ? 'Active' : 'Expired'}</span>
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between mt-12 text-sm">
+                <span class="text-secondary truncate"><i data-lucide="target" width="13" height="13" style="vertical-align:-2px;margin-right:4px;color:var(--accent);"></i>${esc(c.goal || 'General')}</span>
+                <span class="font-bold">${formatINR(c.package_price)}</span>
+              </div>
+
+              <div class="client-card-actions">
+                <button type="button" class="btn btn-soft btn-sm" data-open-profile="${esc(c.id)}">
+                  <i data-lucide="user" width="14" height="14"></i>
+                  <span>VIEW PROFILE</span>
+                </button>
+                <a href="${esc(formatWhatsAppUrl(c.phone))}" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp-soft btn-sm">
+                  <i data-lucide="message-circle" width="14" height="14"></i>
+                  <span>WHATSAPP</span>
+                </a>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderClientProfile(clientId) {
+        const client = state.clients.find(c => c.id === clientId);
+        if (!client) {
+          goBack();
+          return;
+        }
+        state.ui.selectedClientId = clientId;
+        $('profile-header-name').textContent = client.name;
+
+        const price = Number(client.package_price) || 0;
+        const paid = Number(client.paid_amount) || 0;
+        const balance = Math.max(0, price - paid);
+        const daysLeft = diffDaysFromToday(client.expiry_date);
+        let subText = '—';
+        let subClass = 'badge-expired';
+        if (daysLeft !== null) {
+          if (daysLeft > 0) {
+            subText = `${daysLeft} day${daysLeft === 1 ? '' : 's'} remaining`;
+            subClass = 'badge-active';
+          } else if (daysLeft === 0) {
+            subText = 'Expires today';
+            subClass = 'badge-partial';
+          } else {
+            subText = `Expired ${Math.abs(daysLeft)} day${Math.abs(daysLeft) === 1 ? '' : 's'} ago`;
+            subClass = 'badge-pending';
+          }
+        }
+
+        const clientInvoices = state.invoices.filter(i => i.client_id === client.id);
+        const clientCheckins = state.checkins.filter(ch => ch.client_id === client.id).slice(0, 3);
+        const isPaid = client.payment_status === 'Paid';
+
+        $('client-profile-body').innerHTML = `
+          <div class="card mb-12">
+            <div class="flex items-center justify-between gap-10">
+              <div class="flex items-center gap-12" style="min-width:0;">
+                <div class="avatar" style="width:46px;height:46px;font-size:17px;">${esc(getInitials(client.name))}</div>
+                <div style="min-width:0;">
+                  <div class="font-bold text-lg truncate">${esc(client.name)}</div>
+                  <div class="text-xs text-muted">${esc(client.package_name || 'Diet Package')}</div>
+                  <div class="flex gap-6 mt-4">
+                    ${paymentBadgeHtml(client.payment_status)}
+                    <span class="badge ${subClass}">${esc(subText)}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <a href="${esc(formatWhatsAppUrl(client.phone))}" target="_blank" rel="noopener noreferrer"
+               class="btn btn-whatsapp w-full mt-12">
+              <i data-lucide="message-circle" width="18" height="18"></i>
+              <span>OPEN WHATSAPP</span>
+            </a>
+
+            <div class="profile-action-grid mt-8">
+              <button type="button" class="btn btn-secondary btn-sm" id="prof-edit">
+                <i data-lucide="pencil" width="14" height="14"></i>
+                <span>Edit Client</span>
+              </button>
+              <button type="button" class="btn btn-accent-soft btn-sm" id="prof-pay">
+                <i data-lucide="indian-rupee" width="14" height="14"></i>
+                <span>Record Payment</span>
+              </button>
+              <button type="button" class="btn ${isPaid ? 'btn-primary' : 'btn-soft'} btn-sm" id="prof-invoice">
+                <i data-lucide="file-text" width="14" height="14"></i>
+                <span>Generate Invoice</span>
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm" id="prof-diet">
+                <i data-lucide="utensils" width="14" height="14"></i>
+                <span>View Diet Plan</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="card mb-12">
+            <h3 class="form-section-title">Personal Details</h3>
+            <div class="detail-grid">
+              <div class="detail-item"><span class="detail-label">Name</span><span class="detail-value">${esc(client.name)}</span></div>
+              <div class="detail-item"><span class="detail-label">Phone</span><span class="detail-value">${esc(client.phone || '—')}</span></div>
+              <div class="detail-item"><span class="detail-label">Age</span><span class="detail-value">${client.age ? esc(client.age) + ' yrs' : '—'}</span></div>
+              <div class="detail-item"><span class="detail-label">Location</span><span class="detail-value">${esc(client.location || '—')}</span></div>
+              <div class="detail-item"><span class="detail-label">Height</span><span class="detail-value">${esc(client.height || '—')}</span></div>
+              <div class="detail-item"><span class="detail-label">Weight</span><span class="detail-value">${client.current_weight ? esc(client.current_weight) + ' kg' : '—'}</span></div>
+              <div class="detail-item"><span class="detail-label">Target Weight</span><span class="detail-value">${client.target_weight ? esc(client.target_weight) + ' kg' : '—'}</span></div>
+            </div>
+          </div>
+
+          <div class="card mb-12">
+            <h3 class="form-section-title">Diet Details</h3>
+            <div class="detail-grid">
+              <div class="detail-item"><span class="detail-label">Goal</span><span class="detail-value">${esc(client.goal || '—')}</span></div>
+              <div class="detail-item"><span class="detail-label">Dietary Preference</span><span class="detail-value">${esc(client.dietary_preference || '—')}</span></div>
+              <div class="detail-item full"><span class="detail-label">Allergies</span><span class="detail-value">${esc(client.allergies || 'None noted')}</span></div>
+              <div class="detail-item full"><span class="detail-label">Notes</span><span class="detail-value" style="font-weight:400;">${esc(client.notes || '—')}</span></div>
+            </div>
+          </div>
+
+          <div class="card mb-12">
+            <div class="flex items-center justify-between mb-8">
+              <h3 class="form-section-title" style="margin:0;">Payment</h3>
+              ${paymentBadgeHtml(client.payment_status)}
+            </div>
+            <div class="detail-grid">
+              <div class="detail-item"><span class="detail-label">Package Price</span><span class="detail-value">${formatINR(price)}</span></div>
+              <div class="detail-item"><span class="detail-label">Amount Paid</span><span class="detail-value text-accent">${formatINR(paid)}</span></div>
+              <div class="detail-item"><span class="detail-label">Remaining Balance</span><span class="detail-value ${balance > 0 ? 'text-danger' : ''}">${formatINR(balance)}</span></div>
+              <div class="detail-item"><span class="detail-label">Status</span><span class="detail-value">${esc(client.payment_status)}</span></div>
+            </div>
+            ${clientInvoices.length ? `
+              <div class="divider"></div>
+              <div class="detail-label mb-8">Saved Invoices</div>
+              ${clientInvoices.map(inv => `
+                <div class="flex items-center justify-between" style="padding:6px 0;border-bottom:1px solid var(--border);">
+                  <div>
+                    <div class="text-sm font-semibold">${esc(inv.invoice_number)}</div>
+                    <div class="text-xs text-muted">${formatDateDisplay(inv.invoice_date)} • ${formatINR(inv.amount)}</div>
+                  </div>
+                  <div class="flex gap-6">
+                    <button type="button" class="btn btn-soft btn-sm" data-view-inv="${esc(inv.id)}">View PDF</button>
+                  </div>
+                </div>
+              `).join('')}
+            ` : ''}
+          </div>
+
+          <div class="card mb-12">
+            <h3 class="form-section-title">Subscription</h3>
+            <div class="detail-grid">
+              <div class="detail-item"><span class="detail-label">Joining Date</span><span class="detail-value">${formatDateDisplay(client.joining_date)}</span></div>
+              <div class="detail-item"><span class="detail-label">Expiry Date</span><span class="detail-value">${formatDateDisplay(client.expiry_date)}</span></div>
+              <div class="detail-item full"><span class="detail-label">Days Remaining</span><span class="detail-value">${esc(subText)}</span></div>
+            </div>
+          </div>
+
+          ${clientCheckins.length ? `
+            <div class="card">
+              <h3 class="form-section-title">Recent Check-ins</h3>
+              ${clientCheckins.map(ch => `
+                <div style="padding:8px 0;border-bottom:1px solid var(--border);">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold">${formatDateDisplay(ch.checkin_date)}</span>
+                    <span class="badge badge-active">${ch.weight ? esc(ch.weight) + ' kg' : 'Check-in'}</span>
+                  </div>
+                  ${ch.adherence ? `<div class="text-xs text-muted mt-4">Adherence: ${esc(ch.adherence)}</div>` : ''}
+                  ${ch.feedback ? `<div class="text-sm mt-4">${esc(ch.feedback)}</div>` : ''}
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+        `;
+
+        $('prof-edit').onclick = () => openClientForm(client);
+        $('prof-pay').onclick = () => openPaymentSheet(client.id);
+        $('prof-diet').onclick = () => openDietDetail(client.id);
+        $('prof-invoice').onclick = () => {
+          if (client.payment_status !== 'Paid') {
+            showToast('Complete full payment before generating an invoice.', 'error');
+            openPaymentSheet(client.id);
+          } else {
+            generateAndSaveInvoice(client.id);
+          }
+        };
+        $('profile-delete-btn').onclick = () => handleDeleteClient(client);
+        refreshIcons();
+      }
+
+      function renderPayments() {
+        const q = state.ui.paymentSearch.trim().toLowerCase();
+        const pf = state.ui.paymentFilter;
+
+        const totalCollected = state.clients.reduce((s, c) => s + (Number(c.paid_amount) || 0), 0);
+        $('payments-summary-pill').textContent = `${formatINR(totalCollected)} Collected`;
+
+        const filtered = state.clients.filter(c => {
+          const matchQ = !q || (c.name || '').toLowerCase().includes(q) || (c.phone || '').toLowerCase().includes(q);
+          if (!matchQ) return false;
+          if (pf === 'All') return true;
+          return c.payment_status === pf;
+        });
+
+        const container = $('payments-list');
+        if (!filtered.length) {
+          container.innerHTML = `
+            <div class="empty-state">
+              <div class="empty-icon"><i data-lucide="wallet" width="22" height="22"></i></div>
+              <div class="font-semibold">No payment records found</div>
+              <p class="text-sm text-muted mt-4" style="margin-bottom:0;">Clients and their payment balances will appear here.</p>
+            </div>
+          `;
+          return;
+        }
+
+        container.innerHTML = filtered.map(c => {
+          const price = Number(c.package_price) || 0;
+          const paid = Number(c.paid_amount) || 0;
+          const bal = Math.max(0, price - paid);
+          const pct = price > 0 ? Math.min(100, Math.round((paid / price) * 100)) : 100;
+
+          return `
+            <div class="card" style="cursor:pointer;" data-open-payment="${esc(c.id)}">
+              <div class="flex items-center justify-between gap-8">
+                <div style="min-width:0;">
+                  <div class="font-bold truncate">${esc(c.name)}</div>
+                  <div class="text-xs text-muted truncate">${esc(c.package_name || 'Standard Package')}</div>
+                </div>
+                ${paymentBadgeHtml(c.payment_status)}
+              </div>
+
+              <div class="flex items-center justify-between mt-12 text-xs">
+                <div><span class="text-muted">Package:</span> <strong>${formatINR(price)}</strong></div>
+                <div><span class="text-muted">Paid:</span> <strong class="text-accent">${formatINR(paid)}</strong></div>
+                <div><span class="text-muted">Balance:</span> <strong class="${bal > 0 ? 'text-danger' : ''}">${formatINR(bal)}</strong></div>
+              </div>
+
+              <div class="progress-track">
+                <div class="progress-fill" style="width:${pct}%;"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function openPaymentSheet(clientId) {
+        const client = state.clients.find(c => c.id === clientId);
+        if (!client) return;
+
+        $('ps-client-name').textContent = client.name;
+        $('ps-package-name').textContent = client.package_name || 'Diet Package';
+
+        const price = Number(client.package_price) || 0;
+        const paid = Number(client.paid_amount) || 0;
+        const balance = Math.max(0, price - paid);
+        const isPaid = client.payment_status === 'Paid';
+        const history = state.payments.filter(p => p.client_id === client.id);
+        const clientInvoices = state.invoices.filter(i => i.client_id === client.id);
+
+        $('ps-body').innerHTML = `
+          <div class="card-soft mb-12">
+            <div class="flex items-center justify-between mb-8">
+              <span class="text-xs text-muted font-semibold">PAYMENT SUMMARY</span>
+              ${paymentBadgeHtml(client.payment_status)}
+            </div>
+            <div class="detail-grid" style="grid-template-columns:repeat(3,1fr);">
+              <div class="detail-item"><span class="detail-label">Package</span><span class="detail-value">${formatINR(price)}</span></div>
+              <div class="detail-item"><span class="detail-label">Paid</span><span class="detail-value text-accent">${formatINR(paid)}</span></div>
+              <div class="detail-item"><span class="detail-label">Balance</span><span class="detail-value ${balance > 0 ? 'text-danger' : ''}">${formatINR(balance)}</span></div>
+            </div>
+          </div>
+
+          ${isPaid ? `
+            <button type="button" id="ps-gen-invoice" class="btn btn-primary w-full mb-12">
+              <i data-lucide="file-text" width="17" height="17"></i>
+              <span>GENERATE INVOICE (A4 PDF)</span>
+            </button>
+          ` : `
+            <form id="record-payment-form" class="mb-12" novalidate>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label" for="pay-amount">Amount Received (₹) <span class="req">*</span></label>
+                  <input id="pay-amount" type="number" min="1" step="1" class="form-control" value="${balance}" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="pay-method">Method</label>
+                  <select id="pay-method" class="form-control">
+                    <option value="UPI">UPI</option>
+                    <option value="Cash">Cash</option>
+                    <option value="Bank Transfer">Bank Transfer</option>
+                    <option value="Card">Card</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="pay-ref">Transaction Reference</label>
+                <input id="pay-ref" type="text" class="form-control" placeholder="UTR / UPI Ref / Receipt No." />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="pay-notes">Notes (Optional)</label>
+                <input id="pay-notes" type="text" class="form-control" placeholder="e.g., First installment" />
+              </div>
+
+              <div class="flex items-center justify-between text-xs mb-12 card-soft">
+                <span class="text-muted">Balance after this payment:</span>
+                <strong id="pay-remaining-preview" class="text-accent">₹0</strong>
+              </div>
+
+              <div class="flex flex-col gap-8">
+                <button type="submit" id="btn-save-payment" class="btn btn-secondary w-full">
+                  <i data-lucide="plus-circle" width="16" height="16"></i>
+                  <span>Save Payment</span>
+                </button>
+                <button type="button" id="btn-mark-paid" class="btn btn-primary w-full">
+                  <i data-lucide="check-circle-2" width="16" height="16"></i>
+                  <span>MARK AS PAID (${formatINR(balance)})</span>
+                </button>
+              </div>
+            </form>
+          `}
+
+          ${clientInvoices.length ? `
+            <div class="mb-12">
+              <div class="section-title mb-8">Invoices</div>
+              ${clientInvoices.map(inv => `
+                <div class="flex items-center justify-between card-soft mb-8">
+                  <div>
+                    <div class="text-sm font-semibold">${esc(inv.invoice_number)}</div>
+                    <div class="text-xs text-muted">${formatDateDisplay(inv.invoice_date)} • ${formatINR(inv.amount)}</div>
+                  </div>
+                  <button type="button" class="btn btn-soft btn-sm" data-view-inv="${esc(inv.id)}">
+                    <i data-lucide="download" width="14" height="14"></i>
+                    <span>PDF</span>
+                  </button>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+
+          <div>
+            <div class="section-title mb-8">Payment History (${history.length})</div>
+            ${history.length ? history.map(p => `
+              <div class="flex items-center justify-between" style="padding:9px 0;border-bottom:1px solid var(--border);">
+                <div>
+                  <div class="text-sm font-semibold">${formatINR(p.amount)} • ${esc(p.payment_method)}</div>
+                  <div class="text-xs text-muted">${formatDateDisplay(p.payment_date)}${p.transaction_reference ? ' • Ref: ' + esc(p.transaction_reference) : ''}</div>
+                  ${p.notes ? `<div class="text-xs text-secondary mt-4">${esc(p.notes)}</div>` : ''}
+                </div>
+                <span class="badge badge-paid">Recorded</span>
+              </div>
+            `).join('') : `<div class="text-xs text-muted">No payment transactions recorded yet.</div>`}
+          </div>
+        `;
+
+        if (isPaid) {
+          $('ps-gen-invoice').onclick = () => generateAndSaveInvoice(client.id);
+        } else {
+          const amtInput = $('pay-amount');
+          const updatePreview = () => {
+            const val = Math.max(0, Number(amtInput.value) || 0);
+            const rem = Math.max(0, balance - val);
+            $('pay-remaining-preview').textContent = formatINR(rem);
+            $('pay-remaining-preview').className = rem === 0 ? 'text-accent' : 'text-danger';
+          };
+          amtInput.addEventListener('input', updatePreview);
+          updatePreview();
+
+          $('record-payment-form').onsubmit = async (e) => {
+            e.preventDefault();
+            const amount = Number($('pay-amount').value);
+            if (!amount || amount <= 0) {
+              showToast('Please enter a valid payment amount.', 'error');
+              return;
+            }
+            await recordPaymentTransaction(client, {
+              amount,
+              method: $('pay-method').value,
+              reference: $('pay-ref').value.trim(),
+              notes: $('pay-notes').value.trim()
+            });
+          };
+
+          $('btn-mark-paid').onclick = async () => {
+            await recordPaymentTransaction(client, {
+              amount: balance,
+              method: $('pay-method').value,
+              reference: $('pay-ref').value.trim(),
+              notes: $('pay-notes').value.trim() || 'Marked as fully paid'
+            });
+          };
+        }
+
+        openSheet('sheet-payment');
+      }
+
+      function renderDietPlans() {
+        const q = state.ui.dietSearch.trim().toLowerCase();
+        const filtered = state.clients.filter(c =>
+          !q || (c.name || '').toLowerCase().includes(q) || (c.goal || '').toLowerCase().includes(q)
+        );
+
+        const assignedCount = state.clients.filter(c => state.dietPlans.some(d => d.client_id === c.id)).length;
+        $('diet-count-pill').textContent = `${assignedCount} Assigned`;
+
+        const container = $('diet-plans-list');
+        if (!filtered.length) {
+          container.innerHTML = `
+            <div class="empty-state">
+              <div class="empty-icon"><i data-lucide="utensils" width="22" height="22"></i></div>
+              <div class="font-semibold">No clients found</div>
+              <p class="text-sm text-muted mt-4" style="margin-bottom:0;">Add clients first to assign structured diet plans.</p>
+            </div>
+          `;
+          return;
+        }
+
+        container.innerHTML = filtered.map(c => {
+          const plans = state.dietPlans.filter(d => d.client_id === c.id);
+          const latest = plans[0];
+          return `
+            <div class="card" style="cursor:pointer;" data-open-diet="${esc(c.id)}">
+              <div class="flex items-center justify-between gap-8">
+                <div class="flex items-center gap-10" style="min-width:0;">
+                  <div class="avatar">${esc(getInitials(c.name))}</div>
+                  <div style="min-width:0;">
+                    <div class="font-bold truncate">${esc(c.name)}</div>
+                    <div class="text-xs text-muted truncate">${esc(c.goal || 'General')} • ${esc(c.dietary_preference || 'Any')}</div>
+                  </div>
+                </div>
+                ${latest
+                  ? `<span class="badge badge-paid">v${plans.length} • ${esc(latest.calories || 0)} kcal</span>`
+                  : `<span class="badge badge-expired">No Plan</span>`}
+              </div>
+
+              ${latest ? `
+                <div class="flex items-center justify-between mt-10 text-xs text-secondary" style="padding-top:9px;border-top:1px solid var(--border);">
+                  <span>P: <strong>${esc(latest.protein || 0)}g</strong> • C: <strong>${esc(latest.carbohydrates || 0)}g</strong> • F: <strong>${esc(latest.fats || 0)}g</strong></span>
+                  <span class="text-muted">${formatDateDisplay(latest.created_at)}</span>
+                </div>
+              ` : `
+                <div class="mt-10" style="padding-top:9px;border-top:1px solid var(--border);">
+                  <span class="text-xs font-semibold text-accent">+ Tap to create diet plan</span>
+                </div>
+              `}
+            </div>
+          `;
+        }).join('');
+      }
+
+      function openDietDetail(clientId) {
+        state.ui.selectedClientId = clientId;
+        renderDietDetail(clientId);
+        showView('diet-detail', { pushBack: true });
+      }
+
+      function renderDietDetail(clientId) {
+        const client = state.clients.find(c => c.id === clientId);
+        if (!client) return;
+
+        $('diet-detail-title').textContent = `${client.name}'s Diet Plan`;
+        const plans = state.dietPlans.filter(d => d.client_id === clientId);
+        const latest = plans[0];
+
+        $('btn-edit-diet-top').onclick = () => openDietForm(client, latest || null);
+
+        if (!latest) {
+          $('diet-detail-body').innerHTML = `
+            <div class="empty-state">
+              <div class="empty-icon"><i data-lucide="utensils-crossed" width="22" height="22"></i></div>
+              <div class="font-semibold mb-8">No diet plan assigned yet</div>
+              <p class="text-sm text-muted" style="margin:0 0 14px;">Create an approved diet plan with macros, meals, quantities, and instructions for ${esc(client.name)}.</p>
+              <button type="button" id="btn-create-first-diet" class="btn btn-primary btn-sm">
+                <i data-lucide="plus" width="15" height="15"></i>
+                <span>Create Diet Plan</span>
+              </button>
+            </div>
+          `;
+          $('btn-create-first-diet').onclick = () => openDietForm(client, null);
+          refreshIcons();
+          return;
+        }
+
+        const meals = latest.meals || {};
+        const prevPlans = plans.slice(1);
+
+        const waPlanSummary = [
+          `*Diet Plan for ${client.name}* (v${plans.length})`,
+          `Calories: ${latest.calories || 0} kcal | P: ${latest.protein || 0}g | C: ${latest.carbohydrates || 0}g | F: ${latest.fats || 0}g`,
+          meals.breakfast ? `\n*Breakfast:* ${meals.breakfast}` : '',
+          meals.lunch ? `\n*Lunch:* ${meals.lunch}` : '',
+          meals.evening_snack ? `\n*Evening Snack:* ${meals.evening_snack}` : '',
+          meals.dinner ? `\n*Dinner:* ${meals.dinner}` : '',
+          meals.food_quantities ? `\n*Quantities:* ${meals.food_quantities}` : '',
+          latest.instructions ? `\n*Instructions:* ${latest.instructions}` : ''
+        ].filter(Boolean).join('\n');
+
+        $('diet-detail-body').innerHTML = `
+          <div class="card mb-12">
+            <div class="flex items-center justify-between mb-12">
+              <div>
+                <span class="badge badge-paid">Latest Approved • v${plans.length}</span>
+                <div class="text-xs text-muted mt-4">Updated ${formatDateDisplay(latest.created_at)}</div>
+              </div>
+              <a href="${esc(formatWhatsAppUrl(client.phone, waPlanSummary))}" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp-soft btn-sm">
+                <i data-lucide="send" width="14" height="14"></i>
+                <span>Share</span>
+              </a>
+            </div>
+
+            <div class="macro-grid">
+              <div class="macro-box"><div class="macro-val">${esc(latest.calories || 0)}</div><div class="macro-lbl">kcal</div></div>
+              <div class="macro-box"><div class="macro-val">${esc(latest.protein || 0)}g</div><div class="macro-lbl">Protein</div></div>
+              <div class="macro-box"><div class="macro-val">${esc(latest.carbohydrates || 0)}g</div><div class="macro-lbl">Carbs</div></div>
+              <div class="macro-box"><div class="macro-val">${esc(latest.fats || 0)}g</div><div class="macro-lbl">Fats</div></div>
+            </div>
+
+            <div class="meal-block">
+              <div class="meal-name">Breakfast</div>
+              <div class="text-sm">${esc(meals.breakfast || '—')}</div>
+            </div>
+            <div class="meal-block">
+              <div class="meal-name">Lunch</div>
+              <div class="text-sm">${esc(meals.lunch || '—')}</div>
+            </div>
+            <div class="meal-block">
+              <div class="meal-name">Evening Snack</div>
+              <div class="text-sm">${esc(meals.evening_snack || '—')}</div>
+            </div>
+            <div class="meal-block">
+              <div class="meal-name">Dinner</div>
+              <div class="text-sm">${esc(meals.dinner || '—')}</div>
+            </div>
+
+            ${meals.food_quantities ? `
+              <div class="mt-12">
+                <div class="detail-label">Food Quantities</div>
+                <div class="text-sm mt-4">${esc(meals.food_quantities)}</div>
+              </div>
+            ` : ''}
+
+            ${latest.instructions ? `
+              <div class="mt-12">
+                <div class="detail-label">Instructions</div>
+                <div class="text-sm mt-4">${esc(latest.instructions)}</div>
+              </div>
+            ` : ''}
+
+            <button type="button" id="btn-edit-latest-diet" class="btn btn-secondary w-full mt-16">
+              <i data-lucide="pencil" width="15" height="15"></i>
+              <span>Edit &amp; Save New Version</span>
+            </button>
+          </div>
+
+          ${prevPlans.length ? `
+            <div class="card">
+              <h3 class="form-section-title">Previous Versions (${prevPlans.length})</h3>
+              ${prevPlans.map((p, idx) => {
+                const verNum = plans.length - 1 - idx;
+                const pm = p.meals || {};
+                return `
+                  <details style="padding:8px 0;border-bottom:1px solid var(--border);">
+                    <summary class="flex items-center justify-between text-sm font-semibold" style="cursor:pointer;">
+                      <span>Version ${verNum} • ${esc(p.calories || 0)} kcal</span>
+                      <span class="text-xs text-muted">${formatDateDisplay(p.created_at)}</span>
+                    </summary>
+                    <div class="text-xs text-secondary mt-8" style="line-height:1.55;">
+                      <div><strong>Macros:</strong> P ${esc(p.protein || 0)}g • C ${esc(p.carbohydrates || 0)}g • F ${esc(p.fats || 0)}g</div>
+                      <div><strong>Breakfast:</strong> ${esc(pm.breakfast || '—')}</div>
+                      <div><strong>Lunch:</strong> ${esc(pm.lunch || '—')}</div>
+                      <div><strong>Snack:</strong> ${esc(pm.evening_snack || '—')}</div>
+                      <div><strong>Dinner:</strong> ${esc(pm.dinner || '—')}</div>
+                      ${pm.food_quantities ? `<div><strong>Quantities:</strong> ${esc(pm.food_quantities)}</div>` : ''}
+                      ${p.instructions ? `<div><strong>Instructions:</strong> ${esc(p.instructions)}</div>` : ''}
+                    </div>
+                  </details>
+                `;
+              }).join('')}
+            </div>
+          ` : ''}
+        `;
+
+        $('btn-edit-latest-diet').onclick = () => openDietForm(client, latest);
+        refreshIcons();
+      }
+
+      function openDietForm(client, existingPlan) {
+        $('diet-form-title').textContent = existingPlan ? `Update Plan — ${client.name}` : `New Plan — ${client.name}`;
+        $('df-client-id').value = client.id;
+        const m = existingPlan?.meals || {};
+        $('df-calories').value = existingPlan?.calories ?? '';
+        $('df-protein').value = existingPlan?.protein ?? '';
+        $('df-carbs').value = existingPlan?.carbohydrates ?? '';
+        $('df-fats').value = existingPlan?.fats ?? '';
+        $('df-breakfast').value = m.breakfast || '';
+        $('df-lunch').value = m.lunch || '';
+        $('df-snack').value = m.evening_snack || '';
+        $('df-dinner').value = m.dinner || '';
+        $('df-quantities').value = m.food_quantities || '';
+        $('df-instructions').value = existingPlan?.instructions || '';
+        showView('diet-form', { pushBack: true });
+      }
+
+      function renderSettings() {
+        const s = state.settings;
+        $('set-business-name').value = s.businessName || '';
+        $('set-business-phone').value = s.businessPhone || '';
+        $('set-business-email').value = s.businessEmail || '';
+        $('set-business-address').value = s.businessAddress || '';
+        $('set-theme').value = s.theme || 'light';
+        $('settings-user-email').textContent = currentUser?.email || '—';
+
+        const logoPrev = $('settings-logo-preview');
+        if (s.businessLogo) {
+          logoPrev.innerHTML = `<img src="${esc(s.businessLogo)}" alt="Business Logo" />`;
+        } else {
+          logoPrev.innerHTML = `<i data-lucide="image" width="20" height="20" class="text-muted"></i>`;
+        }
+
+        const cfg = getActiveConfig();
+        const base = cfg.valid ? cfg.url.replace(/\/$/, '') : 'https://YOUR_PROJECT.supabase.co';
+        $('muse-endpoint-display').textContent = `${base}/functions/v1/muse-bridge`;
+        $('muse-spec-get').textContent =
+`GET ${base}/functions/v1/muse-bridge?phone=919876543210
+Authorization: Bearer <MUSE_API_SECRET>`;
+        $('muse-spec-post').textContent =
+`POST ${base}/functions/v1/muse-bridge
+Authorization: Bearer <MUSE_API_SECRET>
+Content-Type: application/json
+
+{
+  "client_id": "<uuid>",
+  "weight": 68.4,
+  "adherence": "90%",
+  "feedback": "Followed lunch & dinner well."
+}`;
+      }
+
+      function getAlerts() {
+        const alerts = [];
+        state.clients.forEach(c => {
+          const days = diffDaysFromToday(c.expiry_date);
+          if (days !== null && days < 0) {
+            alerts.push({ type: 'expired', client: c, title: `${c.name}'s plan expired`, sub: `Expired ${Math.abs(days)}d ago` });
+          } else if (days !== null && days <= 5) {
+            alerts.push({ type: 'expiring', client: c, title: `${c.name}'s plan expires soon`, sub: days === 0 ? 'Expires today' : `${days}d remaining` });
+          }
+          if (c.payment_status !== 'Paid') {
+            const bal = Math.max(0, (Number(c.package_price) || 0) - (Number(c.paid_amount) || 0));
+            alerts.push({ type: 'payment', client: c, title: `Pending balance: ${c.name}`, sub: `${formatINR(bal)} due` });
+          }
+        });
+        return alerts;
+      }
+
+      function openNotificationsSheet() {
+        const alerts = getAlerts();
+        const body = $('notif-body');
+        if (!alerts.length) {
+          body.innerHTML = `<div class="empty-state"><div class="font-semibold">All caught up!</div><p class="text-sm text-muted mt-4" style="margin-bottom:0;">No expiring plans or pending balances.</p></div>`;
+        } else {
+          body.innerHTML = alerts.map(a => `
+            <div class="recent-item" data-notif-client="${esc(a.client.id)}" data-notif-type="${esc(a.type)}">
+              <div>
+                <div class="text-sm font-semibold">${esc(a.title)}</div>
+                <div class="text-xs text-muted">${esc(a.sub)}</div>
+              </div>
+              <span class="badge ${a.type === 'payment' ? 'badge-pending' : 'badge-partial'}">${a.type === 'payment' ? 'Pay' : 'Plan'}</span>
+            </div>
+          `).join('');
+        }
+        openSheet('sheet-notifications');
+      }
+
+      function openClientForm(client = null) {
+        const isEdit = Boolean(client);
+        $('client-form-title').textContent = isEdit ? 'Edit Client' : 'Add New Client';
+        $('cf-id').value = client?.id || '';
+        $('cf-name').value = client?.name || '';
+        $('cf-phone').value = client?.phone || '';
+        $('cf-age').value = client?.age ?? '';
+        $('cf-location').value = client?.location || '';
+        $('cf-height').value = client?.height || '';
+        $('cf-current-weight').value = client?.current_weight ?? '';
+        $('cf-target-weight').value = client?.target_weight ?? '';
+        $('cf-goal').value = client?.goal || 'Weight Loss';
+        $('cf-diet-pref').value = client?.dietary_preference || 'Non-Vegetarian';
+        $('cf-allergies').value = client?.allergies || '';
+        $('cf-package-name').value = client?.package_name || '1-Month Diet Plan';
+        $('cf-package-price').value = client?.package_price ?? '';
+
+        const today = getISTTodayISO();
+        $('cf-joining-date').value = client?.joining_date ? String(client.joining_date).slice(0, 10) : today;
+        $('cf-expiry-date').value = client?.expiry_date ? String(client.expiry_date).slice(0, 10) : addDaysISO(today, 30);
+        $('cf-notes').value = client?.notes || '';
+
+        document.querySelectorAll('#client-form .form-error').forEach(el => el.classList.remove('show'));
+        showView('client-form', { pushBack: true });
+      }
+
+      async function handleSaveClient(e) {
+        e.preventDefault();
+        const id = $('cf-id').value.trim();
+        const name = $('cf-name').value.trim();
+        const phone = $('cf-phone').value.trim();
+        const digits = phone.replace(/\D/g, '');
+        const pkgName = $('cf-package-name').value.trim();
+        const pkgPrice = Number($('cf-package-price').value);
+        const joiningDate = $('cf-joining-date').value;
+        const expiryDate = $('cf-expiry-date').value;
+
+        let valid = true;
+        $('err-cf-name').classList.toggle('show', !name);
+        if (!name) valid = false;
+        $('err-cf-phone').classList.toggle('show', digits.length < 10 || digits.length > 15);
+        if (digits.length < 10 || digits.length > 15) valid = false;
+        $('err-cf-package').classList.toggle('show', !pkgName);
+        if (!pkgName) valid = false;
+        $('err-cf-price').classList.toggle('show', isNaN(pkgPrice) || pkgPrice < 0 || $('cf-package-price').value === '');
+        if (isNaN(pkgPrice) || pkgPrice < 0 || $('cf-package-price').value === '') valid = false;
+        const badDates = !joiningDate || !expiryDate || expiryDate < joiningDate;
+        $('err-cf-dates').classList.toggle('show', badDates);
+        if (badDates) valid = false;
+
+        if (!valid) {
+          showToast('Please fix the highlighted fields.', 'error');
+          return;
+        }
+
+        const existing = id ? state.clients.find(c => c.id === id) : null;
+        const paidAmount = existing ? Number(existing.paid_amount) || 0 : 0;
+        const paymentStatus = computePaymentStatus(pkgPrice, paidAmount);
+
+        const payload = {
+          name,
+          phone,
+          age: $('cf-age').value ? Number($('cf-age').value) : null,
+          location: $('cf-location').value.trim() || null,
+          height: $('cf-height').value.trim() || null,
+          current_weight: $('cf-current-weight').value ? Number($('cf-current-weight').value) : null,
+          target_weight: $('cf-target-weight').value ? Number($('cf-target-weight').value) : null,
+          goal: $('cf-goal').value,
+          dietary_preference: $('cf-diet-pref').value,
+          allergies: $('cf-allergies').value.trim() || null,
+          package_name: pkgName,
+          package_price: pkgPrice,
+          paid_amount: paidAmount,
+          payment_status: paymentStatus,
+          joining_date: joiningDate,
+          expiry_date: expiryDate,
+          notes: $('cf-notes').value.trim() || null
+        };
+
+        const btn = $('cf-save-btn');
+        btn.disabled = true;
+        setLoading(true);
+        try {
+          if (id) {
+            const { error } = await sb.from('clients').update(payload).eq('id', id);
+            if (error) throw error;
+            showToast('Client updated successfully!', 'success');
+          } else {
+            const { data, error } = await sb.from('clients').insert([payload]).select().single();
+            if (error) throw error;
+            showToast(`Client added! ID: ${data.id.slice(0, 8)}`, 'success');
+          }
+          await loadAllData(true);
+          if (id) {
+            state.ui.selectedClientId = id;
+            renderClientProfile(id);
+            showView('client-profile');
+          } else {
+            showView('clients', { isTab: true });
+          }
+        } catch (err) {
+          showToast(err.message || 'Could not save client', 'error');
+        } finally {
+          btn.disabled = false;
+          setLoading(false);
+        }
+      }
+
+      async function handleDeleteClient(client) {
+        const ok = await confirmDialog(
+          'Delete Client',
+          `Delete ${client.name} and all associated payments, diet plans, and invoices? This cannot be undone.`,
+          'Delete Client',
+          true
+        );
+        if (!ok) return;
+
+        setLoading(true);
+        try {
+          const { error } = await sb.from('clients').delete().eq('id', client.id);
+          if (error) throw error;
+          showToast('Client deleted.', 'success');
+          await loadAllData(true);
+          showView('clients', { isTab: true });
+        } catch (err) {
+          showToast(err.message || 'Failed to delete client', 'error');
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      async function recordPaymentTransaction(client, { amount, method, reference, notes }) {
+        setLoading(true);
+        try {
+          const today = getISTTodayISO();
+          const { error: insErr } = await sb.from('payments').insert([{
+            client_id: client.id,
+            amount,
+            payment_method: method,
+            transaction_reference: reference || null,
+            payment_date: today,
+            notes: notes || null
+          }]);
+          if (insErr) throw insErr;
+
+          const { data: allPay, error: sumErr } = await sb
+            .from('payments')
+            .select('amount')
+            .eq('client_id', client.id);
+          if (sumErr) throw sumErr;
+
+          const totalPaid = (allPay || []).reduce((acc, row) => acc + (Number(row.amount) || 0), 0);
+          const newStatus = computePaymentStatus(client.package_price, totalPaid);
+
+          const { error: updErr } = await sb
+            .from('clients')
+            .update({ paid_amount: totalPaid, payment_status: newStatus })
+            .eq('id', client.id);
+          if (updErr) throw updErr;
+
+          showToast(newStatus === 'Paid' ? 'Payment recorded! Marked as Paid.' : 'Payment recorded successfully!', 'success');
+          await loadAllData(true);
+          openPaymentSheet(client.id);
+        } catch (err) {
+          showToast(err.message || 'Failed to record payment', 'error');
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      function buildInvoicePDF(client, invoiceNumber, invoiceDate, latestPayment) {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+        const s = state.settings;
+        const bizName = s.businessName || 'NutriFlow Diet Clinic';
+
+        doc.setFillColor(5, 150, 105);
+        doc.rect(0, 0, 210, 8, 'F');
+
+        let headerX = 20;
+        if (s.businessLogo && s.businessLogo.startsWith('data:image')) {
+          try {
+            doc.addImage(s.businessLogo, 'PNG', 20, 18, 18, 18);
+            headerX = 43;
+          } catch (_) {}
+        }
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(18);
+        doc.setTextColor(17, 24, 39);
+        doc.text(bizName, headerX, 25);
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9.5);
+        doc.setTextColor(107, 114, 128);
+        const bizLines = [s.businessPhone, s.businessEmail, s.businessAddress].filter(Boolean);
+        if (bizLines.length) {
+          doc.text(bizLines.join('  |  '), headerX, 31, { maxWidth: 105 });
+        }
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(22);
+        doc.setTextColor(5, 150, 105);
+        doc.text('INVOICE', 190, 26, { align: 'right' });
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(10);
+        doc.setTextColor(75, 85, 99);
+        doc.text(`Invoice No: ${invoiceNumber}`, 190, 34, { align: 'right' });
+        doc.text(`Date: ${formatDateDisplay(invoiceDate)}`, 190, 40, { align: 'right' });
+
+        doc.setDrawColor(229, 231, 235);
+        doc.line(20, 48, 190, 48);
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(9);
+        doc.setTextColor(107, 114, 128);
+        doc.text('BILLED TO', 20, 58);
+        doc.text('PAYMENT DETAILS', 120, 58);
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(12);
+        doc.setTextColor(17, 24, 39);
+        doc.text(client.name || 'Client', 20, 65);
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(10);
+        doc.setTextColor(75, 85, 99);
+        doc.text(`Phone: ${client.phone || '—'}`, 20, 72);
+        if (client.location) doc.text(`Location: ${client.location}`, 20, 78);
+
+        doc.text(`Status: ${client.payment_status || 'Paid'}`, 120, 65);
+        doc.text(`Method: ${latestPayment?.payment_method || 'UPI / Direct'}`, 120, 72);
+        if (latestPayment?.transaction_reference) {
+          doc.text(`Reference: ${latestPayment.transaction_reference}`, 120, 78);
+        }
+
+        doc.setFillColor(236, 253, 245);
+        doc.setDrawColor(167, 243, 208);
+        doc.roundedRect(120, 83, 26, 8, 2, 2, 'FD');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(9);
+        doc.setTextColor(5, 150, 105);
+        doc.text('PAID', 133, 88.5, { align: 'center' });
+
+        const tableY = 104;
+        doc.setFillColor(243, 244, 246);
+        doc.rect(20, tableY, 170, 10, 'F');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(9.5);
+        doc.setTextColor(17, 24, 39);
+        doc.text('DESCRIPTION / PACKAGE', 24, tableY + 6.5);
+        doc.text('SUBSCRIPTION PERIOD', 105, tableY + 6.5);
+        doc.text('AMOUNT (INR)', 186, tableY + 6.5, { align: 'right' });
+
+        const rowY = tableY + 18;
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10.5);
+        doc.text(client.package_name || 'Diet Consultation Package', 24, rowY);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9.5);
+        doc.setTextColor(107, 114, 128);
+        doc.text(`Goal: ${client.goal || 'Wellness'}`, 24, rowY + 6);
+
+        doc.setTextColor(75, 85, 99);
+        doc.text(`${formatDateDisplay(client.joining_date)} - ${formatDateDisplay(client.expiry_date)}`, 105, rowY);
+
+        const totalAmt = Number(client.package_price) || 0;
+        const formattedAmt = 'Rs. ' + totalAmt.toLocaleString('en-IN');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(11);
+        doc.setTextColor(17, 24, 39);
+        doc.text(formattedAmt, 186, rowY, { align: 'right' });
+
+        doc.setDrawColor(229, 231, 235);
+        doc.line(20, rowY + 14, 190, rowY + 14);
+
+        const totY = rowY + 25;
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(10);
+        doc.setTextColor(75, 85, 99);
+        doc.text('Subtotal', 130, totY);
+        doc.text(formattedAmt, 186, totY, { align: 'right' });
+
+        doc.text('Amount Paid', 130, totY + 7);
+        doc.text('Rs. ' + (Number(client.paid_amount) || 0).toLocaleString('en-IN'), 186, totY + 7, { align: 'right' });
+
+        doc.setDrawColor(17, 24, 39);
+        doc.line(130, totY + 11, 190, totY + 11);
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(12);
+        doc.setTextColor(5, 150, 105);
+        doc.text('Total Paid', 130, totY + 18);
+        doc.text(formattedAmt, 186, totY + 18, { align: 'right' });
+
+        doc.setDrawColor(229, 231, 235);
+        doc.line(20, 268, 190, 268);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9);
+        doc.setTextColor(107, 114, 128);
+        doc.text(`Thank you for choosing ${bizName}.`, 105, 275, { align: 'center' });
+        doc.text('This is a computer-generated invoice and does not require a physical signature.', 105, 280, { align: 'center' });
+
+        return doc;
+      }
+
+      async function generateAndSaveInvoice(clientId) {
+        const client = state.clients.find(c => c.id === clientId);
+        if (!client) return;
+
+        setLoading(true);
+        try {
+          const today = getISTTodayISO();
+          const randSuffix = Math.floor(1000 + Math.random() * 9000);
+          const invoiceNumber = `NF-${today.replace(/-/g, '')}-${randSuffix}`;
+          const latestPayment = state.payments.find(p => p.client_id === client.id) || null;
+
+          const doc = buildInvoicePDF(client, invoiceNumber, today, latestPayment);
+          const pdfBlob = doc.output('blob');
+          const pdfPath = `${client.id}/${invoiceNumber}.pdf`;
+
+          let storageSaved = false;
+          const { error: uploadErr } = await sb.storage
+            .from('invoices')
+            .upload(pdfPath, pdfBlob, { contentType: 'application/pdf', upsert: true });
+
+          if (!uploadErr) {
+            storageSaved = true;
+          } else {
+            console.warn('Storage upload warning:', uploadErr.message);
+          }
+
+          const { error: dbErr } = await sb.from('invoices').insert([{
+            client_id: client.id,
+            invoice_number: invoiceNumber,
+            amount: Number(client.package_price) || 0,
+            pdf_path: storageSaved ? pdfPath : null,
+            invoice_date: today,
+            status: 'Paid'
+          }]);
+          if (dbErr) throw dbErr;
+
+          doc.save(`${invoiceNumber}.pdf`);
+          showToast(
+            storageSaved
+              ? `Invoice ${invoiceNumber} generated & saved to cloud!`
+              : `Invoice ${invoiceNumber} downloaded! (Run the SQL bucket setup for cloud PDF backup.)`,
+            'success'
+          );
+
+          await loadAllData(true);
+          if ($('sheet-payment').classList.contains('open')) {
+            openPaymentSheet(client.id);
+          }
+        } catch (err) {
+          showToast(err.message || 'Failed to generate invoice', 'error');
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      async function viewSavedInvoice(invoiceId) {
+        const inv = state.invoices.find(i => i.id === invoiceId);
+        if (!inv) return;
+        const client = state.clients.find(c => c.id === inv.client_id);
+
+        setLoading(true);
+        try {
+          if (inv.pdf_path) {
+            const { data, error } = await sb.storage.from('invoices').createSignedUrl(inv.pdf_path, 3600);
+            if (!error && data?.signedUrl) {
+              window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
+              return;
+            }
+          }
+          if (client) {
+            const latestPayment = state.payments.find(p => p.client_id === client.id) || null;
+            const doc = buildInvoicePDF(client, inv.invoice_number, inv.invoice_date, latestPayment);
+            doc.save(`${inv.invoice_number}.pdf`);
+            showToast('Invoice PDF downloaded.', 'success');
+          }
+        } catch (err) {
+          showToast(err.message || 'Could not open invoice PDF', 'error');
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      async function handleSaveDietPlan(e) {
+        e.preventDefault();
+        const clientId = $('df-client-id').value;
+        const calories = Number($('df-calories').value);
+        const breakfast = $('df-breakfast').value.trim();
+        const lunch = $('df-lunch').value.trim();
+        const dinner = $('df-dinner').value.trim();
+
+        if (!clientId || isNaN(calories) || $('df-calories').value === '' || !breakfast || !lunch || !dinner) {
+          showToast('Please fill Calories, Breakfast, Lunch, and Dinner.', 'error');
+          return;
+        }
+
+        const payload = {
+          client_id: clientId,
+          calories,
+          protein: $('df-protein').value ? Number($('df-protein').value) : 0,
+          carbohydrates: $('df-carbs').value ? Number($('df-carbs').value) : 0,
+          fats: $('df-fats').value ? Number($('df-fats').value) : 0,
+          meals: {
+            breakfast,
+            lunch,
+            evening_snack: $('df-snack').value.trim(),
+            dinner,
+            food_quantities: $('df-quantities').value.trim()
+          },
+          instructions: $('df-instructions').value.trim() || null
+        };
+
+        const btn = $('df-save-btn');
+        btn.disabled = true;
+        setLoading(true);
+        try {
+          const { error } = await sb.from('diet_plans').insert([payload]);
+          if (error) throw error;
+          showToast('New diet plan version saved!', 'success');
+          await loadAllData(true);
+          state.ui.selectedClientId = clientId;
+          renderDietDetail(clientId);
+          showView('diet-detail');
+        } catch (err) {
+          showToast(err.message || 'Could not save diet plan', 'error');
+        } finally {
+          btn.disabled = false;
+          setLoading(false);
+        }
+      }
+
+      async function handleSaveSettings(e) {
+        e.preventDefault();
+        const updated = {
+          ...state.settings,
+          businessName: $('set-business-name').value.trim() || 'NutriFlow Diet Clinic',
+          businessPhone: $('set-business-phone').value.trim(),
+          businessEmail: $('set-business-email').value.trim(),
+          businessAddress: $('set-business-address').value.trim(),
+          currency: 'INR',
+          theme: $('set-theme').value
+        };
+
+        setLoading(true);
+        try {
+          const { data, error } = await sb.auth.updateUser({
+            data: { nutriflow_settings: updated }
+          });
+          if (error) throw error;
+          currentUser = data.user;
+          state.settings = updated;
+          applyTheme(updated.theme);
+          renderHome();
+          renderSettings();
+          showToast('Settings saved to Supabase!', 'success');
+        } catch (err) {
+          showToast(err.message || 'Failed to save settings', 'error');
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      function handleLogoUpload(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            const maxDim = 180;
+            const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            state.settings.businessLogo = canvas.toDataURL('image/png', 0.85);
+            renderSettings();
+            showToast('Logo ready. Tap "Save Business Settings" to persist.', 'info');
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      async function checkSession() {
+        if (!sb) {
+          showAuthScreen();
+          return;
+        }
+        setLoading(true);
+        try {
+          const { data: { session } } = await sb.auth.getSession();
+          if (session?.user) {
+            currentUser = session.user;
+            showAppShell();
+            await loadAllData();
+          } else {
+            showAuthScreen();
+          }
+        } catch (err) {
+          showAuthScreen();
+          showToast(err.message || 'Session check failed', 'error');
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      function showAuthScreen() {
+        $('auth-screen').classList.remove('hidden');
+        $('app-shell').classList.add('hidden');
+        refreshIcons();
+      }
+
+      function showAppShell() {
+        $('auth-screen').classList.add('hidden');
+        $('app-shell').classList.remove('hidden');
+        showView('home', { isTab: true });
+      }
+
+      async function handleAuthSubmit(e) {
+        e.preventDefault();
+        if (!sb) {
+          showToast('Please save your Supabase URL and Publishable Key first.', 'error');
+          $('supabase-setup-details').open = true;
+          return;
+        }
+        const email = $('auth-email').value.trim();
+        const password = $('auth-password').value;
+        if (!email || password.length < 6) {
+          showToast('Enter a valid email and password (min 6 chars).', 'error');
+          return;
+        }
+
+        const btn = $('auth-submit-btn');
+        btn.disabled = true;
+        setLoading(true);
+        try {
+          if (isSignUpMode) {
+            const { data, error } = await sb.auth.signUp({ email, password });
+            if (error) throw error;
+            if (data.session) {
+              currentUser = data.user;
+              showToast('Admin account created!', 'success');
+              showAppShell();
+              await loadAllData();
+            } else {
+              showToast('Check your email to confirm your account, then sign in.', 'success');
+              isSignUpMode = false;
+              updateAuthModeUI();
+            }
+          } else {
+            const { data, error } = await sb.auth.signInWithPassword({ email, password });
+            if (error) throw error;
+            currentUser = data.user;
+            showToast('Welcome back!', 'success');
+            showAppShell();
+            await loadAllData();
+          }
+        } catch (err) {
+          showToast(err.message || 'Authentication failed', 'error');
+        } finally {
+          btn.disabled = false;
+          setLoading(false);
+        }
+      }
+
+      function updateAuthModeUI() {
+        $('auth-heading').textContent = isSignUpMode ? 'Create Admin Account' : 'Admin Sign In';
+        $('toggle-auth-mode').textContent = isSignUpMode ? 'Back to Sign In' : 'Create Admin Account';
+        $('auth-submit-btn').querySelector('span').textContent = isSignUpMode ? 'Create Account' : 'Sign In';
+      }
+
+      function bindEvents() {
+        $('auth-form').addEventListener('submit', handleAuthSubmit);
+        $('toggle-auth-mode').addEventListener('click', () => {
+          isSignUpMode = !isSignUpMode;
+          updateAuthModeUI();
+        });
+        $('save-setup-keys-btn').addEventListener('click', () => {
+          const url = $('setup-sb-url').value.trim();
+          const key = $('setup-sb-key').value.trim();
+          if (!url.startsWith('http') || !key) {
+            showToast('Enter a valid Supabase URL and Publishable Key.', 'error');
+            return;
+          }
+          localStorage.setItem(CONN_STORAGE_KEY, JSON.stringify({ url, key }));
+          if (initSupabase()) {
+            showToast('Supabase connection saved!', 'success');
+            $('supabase-setup-details').open = false;
+          }
+        });
+
+        document.querySelectorAll('.nav-item').forEach(btn => {
+          btn.addEventListener('click', () => showView(btn.dataset.tab, { isTab: true }));
+        });
+
+        $('btn-refresh').addEventListener('click', () => loadAllData(false));
+        $('btn-notifications').addEventListener('click', openNotificationsSheet);
+        $('qa-add-client').addEventListener('click', () => openClientForm(null));
+        $('qa-view-pending').addEventListener('click', () => {
+          state.ui.paymentFilter = 'Pending';
+          document.querySelectorAll('#payment-filters .chip').forEach(c => c.classList.toggle('active', c.dataset.pfilter === 'Pending'));
+          renderPayments();
+          showView('payments', { isTab: true });
+        });
+        $('qa-open-clients').addEventListener('click', () => showView('clients', { isTab: true }));
+        $('home-see-all').addEventListener('click', () => showView('clients', { isTab: true }));
+
+        document.querySelectorAll('[data-stat-nav]').forEach(el => {
+          el.addEventListener('click', () => {
+            const target = el.dataset.statNav;
+            const filterMap = {
+              'clients-all': 'All',
+              'clients-active': 'Active',
+              'clients-paid': 'Paid',
+              'clients-pending': 'Pending'
+            };
+            state.ui.clientFilter = filterMap[target] || 'All';
+            document.querySelectorAll('#client-filters .chip').forEach(c => c.classList.toggle('active', c.dataset.filter === state.ui.clientFilter));
+            renderClients();
+            showView('clients', { isTab: true });
+          });
+        });
+
+        $('btn-add-client-top').addEventListener('click', () => openClientForm(null));
+        $('client-search').addEventListener('input', (e) => {
+          state.ui.clientSearch = e.target.value;
+          $('client-search-clear').classList.toggle('hidden', !e.target.value);
+          renderClients();
+        });
+        $('client-search-clear').addEventListener('click', () => {
+          $('client-search').value = '';
+          state.ui.clientSearch = '';
+          $('client-search-clear').classList.add('hidden');
+          renderClients();
+        });
+        $('client-filters').addEventListener('click', (e) => {
+          const chip = e.target.closest('.chip');
+          if (!chip) return;
+          state.ui.clientFilter = chip.dataset.filter;
+          document.querySelectorAll('#client-filters .chip').forEach(c => c.classList.remove('active'));
+          chip.classList.add('active');
+          renderClients();
+        });
+
+        $('payment-search').addEventListener('input', (e) => {
+          state.ui.paymentSearch = e.target.value;
+          renderPayments();
+        });
+        $('payment-filters').addEventListener('click', (e) => {
+          const chip = e.target.closest('.chip');
+          if (!chip) return;
+          state.ui.paymentFilter = chip.dataset.pfilter;
+          document.querySelectorAll('#payment-filters .chip').forEach(c => c.classList.remove('active'));
+          chip.classList.add('active');
+          renderPayments();
+        });
+
+        $('diet-search').addEventListener('input', (e) => {
+          state.ui.dietSearch = e.target.value;
+          renderDietPlans();
+        });
+
+        $('client-form').addEventListener('submit', handleSaveClient);
+        $('diet-form').addEventListener('submit', handleSaveDietPlan);
+        $('settings-form').addEventListener('submit', handleSaveSettings);
+
+        $('set-theme').addEventListener('change', (e) => applyTheme(e.target.value));
+        $('set-logo-file').addEventListener('change', (e) => handleLogoUpload(e.target.files[0]));
+        $('btn-remove-logo').addEventListener('click', () => {
+          state.settings.businessLogo = '';
+          renderSettings();
+        });
+        $('btn-open-muse-spec').addEventListener('click', () => openSheet('sheet-muse'));
+        $('btn-update-sb').addEventListener('click', () => {
+          const url = $('set-sb-url').value.trim();
+          const key = $('set-sb-key').value.trim();
+          if (!url.startsWith('http') || !key) {
+            showToast('Enter a valid Supabase URL and Publishable Key.', 'error');
+            return;
+          }
+          localStorage.setItem(CONN_STORAGE_KEY, JSON.stringify({ url, key }));
+          window.location.reload();
+        });
+        $('btn-logout').addEventListener('click', async () => {
+          const ok = await confirmDialog('Logout', 'Sign out of NutriFlow on this device?', 'Logout', true);
+          if (!ok) return;
+          setLoading(true);
+          try {
+            await sb.auth.signOut();
+            currentUser = null;
+            state.clients = [];
+            state.payments = [];
+            state.dietPlans = [];
+            state.invoices = [];
+            state.checkins = [];
+            showAuthScreen();
+            showToast('Signed out.', 'info');
+          } catch (err) {
+            showToast(err.message || 'Logout failed', 'error');
+          } finally {
+            setLoading(false);
+          }
+        });
+
+        document.body.addEventListener('click', (e) => {
+          if (e.target.closest('[data-stop-prop="true"]')) return;
+
+          const backBtn = e.target.closest('[data-back="true"]');
+          if (backBtn) { goBack(); return; }
+
+          const closeSheetBtn = e.target.closest('[data-close-sheet]');
+          if (closeSheetBtn) { closeSheet(closeSheetBtn.dataset.closeSheet); return; }
+
+          if (e.target.classList.contains('sheet-backdrop')) {
+            e.target.classList.remove('open');
+            return;
+          }
+
+          const invBtn = e.target.closest('[data-view-inv]');
+          if (invBtn) { viewSavedInvoice(invBtn.dataset.viewInv); return; }
+
+          const profTrigger = e.target.closest('[data-open-profile]');
+          if (profTrigger) {
+            const cid = profTrigger.dataset.openProfile;
+            renderClientProfile(cid);
+            showView('client-profile', { pushBack: true });
+            return;
+          }
+
+          const payTrigger = e.target.closest('[data-open-payment]');
+          if (payTrigger) {
+            openPaymentSheet(payTrigger.dataset.openPayment);
+            return;
+          }
+
+          const dietTrigger = e.target.closest('[data-open-diet]');
+          if (dietTrigger) {
+            openDietDetail(dietTrigger.dataset.openDiet);
+            return;
+          }
+
+          const notifItem = e.target.closest('[data-notif-client]');
+          if (notifItem) {
+            const cid = notifItem.dataset.notifClient;
+            const ntype = notifItem.dataset.notifType;
+            closeSheet('sheet-notifications');
+            if (ntype === 'payment') {
+              openPaymentSheet(cid);
+            } else {
+              renderClientProfile(cid);
+              showView('client-profile', { pushBack: true });
+            }
+          }
+        });
+      }
+
+      function init() {
+        applyTheme(localStorage.getItem(THEME_STORAGE_KEY) || 'light');
+        bindEvents();
+        initSupabase();
+        refreshIcons();
+        checkSession();
+      }
+
+      document.addEventListener('DOMContentLoaded', init);
+    })();
+  </script>
+</body>
+</html>
