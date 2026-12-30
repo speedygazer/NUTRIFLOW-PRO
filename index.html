@@ -17,7 +17,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- Lucide Icons CDN -->
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
-  <!-- jsPDF CDN (Free, Open-Source A4 PDF Generator) -->
+  <!-- jsPDF CDN -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
   <style>
@@ -652,6 +652,45 @@
       margin-top: 4px;
     }
 
+    details.optional-box {
+      margin-bottom: 12px;
+    }
+    details.optional-box > summary {
+      list-style: none;
+      background: var(--bg-surface);
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 13px 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 600;
+      font-size: 13px;
+      color: var(--text-secondary);
+      user-select: none;
+    }
+    details.optional-box > summary::-webkit-details-marker { display: none; }
+    details.optional-box[open] > summary {
+      margin-bottom: 10px;
+      border-style: solid;
+      border-color: var(--accent-border);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .complete-banner {
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
     .macro-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
@@ -1278,7 +1317,7 @@
               <div class="divider"></div>
               <div class="text-xs text-secondary">
                 <strong>Read Access:</strong> Client ID, Name, WhatsApp, Diet info, Payment status, Subscription status, Current diet plan, Approved notes.<br />
-                <strong>Write Access:</strong> Submit check-ins only.<br />
+                <strong>Write Access:</strong> Submit check-ins (and optional profile updates via Edge Function).<br />
                 <strong>Blocked:</strong> Changing payment status, modifying payments, deleting clients.
               </div>
             </div>
@@ -1315,8 +1354,9 @@
           <form id="client-form" novalidate>
             <input type="hidden" id="cf-id" />
 
+            <!-- REQUIRED QUICK-ADD SECTION -->
             <div class="form-section">
-              <h2 class="form-section-title">Personal Details</h2>
+              <h2 class="form-section-title">Quick Details (Required)</h2>
               <div class="form-group">
                 <label class="form-label" for="cf-name">Full Name <span class="req">*</span></label>
                 <input id="cf-name" type="text" class="form-control" placeholder="e.g., Ananya Nair" required />
@@ -1326,97 +1366,111 @@
                 <label class="form-label" for="cf-phone">WhatsApp Number <span class="req">*</span></label>
                 <input id="cf-phone" type="tel" class="form-control" placeholder="10-digit mobile e.g. 9876543210" required />
                 <div id="err-cf-phone" class="form-error">Enter a valid 10-15 digit WhatsApp number.</div>
-              </div>
-              <div class="form-row">
-                <div class="form-group">
-                  <label class="form-label" for="cf-age">Age</label>
-                  <input id="cf-age" type="number" min="1" max="120" class="form-control" placeholder="28" />
-                </div>
-                <div class="form-group">
-                  <label class="form-label" for="cf-location">Location</label>
-                  <input id="cf-location" type="text" class="form-control" placeholder="Kozhikode, Kerala" />
-                </div>
-              </div>
-              <div class="form-row">
-                <div class="form-group">
-                  <label class="form-label" for="cf-height">Height (cm)</label>
-                  <input id="cf-height" type="text" class="form-control" placeholder="165 cm" />
-                </div>
-                <div class="form-group">
-                  <label class="form-label" for="cf-current-weight">Current Weight (kg)</label>
-                  <input id="cf-current-weight" type="number" step="0.1" min="1" class="form-control" placeholder="72.5" />
-                </div>
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="cf-target-weight">Target Weight (kg)</label>
-                <input id="cf-target-weight" type="number" step="0.1" min="1" class="form-control" placeholder="62.0" />
+                <div class="form-hint" id="cf-quick-hint">Name &amp; phone are enough to save. You or Muse AI can add the rest later.</div>
               </div>
             </div>
 
-            <div class="form-section">
-              <h2 class="form-section-title">Diet Profile</h2>
-              <div class="form-row">
-                <div class="form-group">
-                  <label class="form-label" for="cf-goal">Goal</label>
-                  <select id="cf-goal" class="form-control">
-                    <option value="Weight Loss">Weight Loss</option>
-                    <option value="Weight Gain">Weight Gain</option>
-                    <option value="Muscle Building">Muscle Building</option>
-                    <option value="PCOS / Hormonal">PCOS / Hormonal</option>
-                    <option value="Diabetes Care">Diabetes Care</option>
-                    <option value="Thyroid Support">Thyroid Support</option>
-                    <option value="Postpartum Care">Postpartum Care</option>
-                    <option value="Maintenance">Maintenance</option>
-                  </select>
-                </div>
-                <div class="form-group">
-                  <label class="form-label" for="cf-diet-pref">Dietary Preference</label>
-                  <select id="cf-diet-pref" class="form-control">
-                    <option value="Non-Vegetarian">Non-Vegetarian</option>
-                    <option value="Vegetarian">Vegetarian</option>
-                    <option value="Eggetarian">Eggetarian</option>
-                    <option value="Vegan">Vegan</option>
-                    <option value="Jain">Jain</option>
-                    <option value="Pescatarian">Pescatarian</option>
-                  </select>
-                </div>
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="cf-allergies">Allergies / Medical Notes</label>
-                <input id="cf-allergies" type="text" class="form-control" placeholder="e.g., Lactose, Peanuts, None" />
-              </div>
-            </div>
+            <!-- OPTIONAL DETAILS (COLLAPSED ON ADD, AUTO-EXPANDED ON EDIT) -->
+            <details id="cf-optional-details" class="optional-box">
+              <summary>
+                <span>More Client Details (Optional — can add later)</span>
+                <i data-lucide="chevron-down" width="16" height="16"></i>
+              </summary>
 
-            <div class="form-section">
-              <h2 class="form-section-title">Package &amp; Subscription</h2>
-              <div class="form-row">
-                <div class="form-group">
-                  <label class="form-label" for="cf-package-name">Package Name <span class="req">*</span></label>
-                  <input id="cf-package-name" type="text" class="form-control" placeholder="3-Month Reset" required />
-                  <div id="err-cf-package" class="form-error">Enter a package name.</div>
+              <div class="form-section">
+                <h2 class="form-section-title">Personal Measurements</h2>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label class="form-label" for="cf-age">Age</label>
+                    <input id="cf-age" type="number" min="1" max="120" class="form-control" placeholder="28" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="cf-location">Location</label>
+                    <input id="cf-location" type="text" class="form-control" placeholder="Kozhikode, Kerala" />
+                  </div>
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label class="form-label" for="cf-height">Height (cm)</label>
+                    <input id="cf-height" type="text" class="form-control" placeholder="165 cm" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="cf-current-weight">Current Weight (kg)</label>
+                    <input id="cf-current-weight" type="number" step="0.1" min="1" class="form-control" placeholder="72.5" />
+                  </div>
                 </div>
                 <div class="form-group">
-                  <label class="form-label" for="cf-package-price">Package Price (₹) <span class="req">*</span></label>
-                  <input id="cf-package-price" type="number" min="0" step="1" class="form-control" placeholder="6000" required />
-                  <div id="err-cf-price" class="form-error">Enter a valid amount.</div>
+                  <label class="form-label" for="cf-target-weight">Target Weight (kg)</label>
+                  <input id="cf-target-weight" type="number" step="0.1" min="1" class="form-control" placeholder="62.0" />
                 </div>
               </div>
-              <div class="form-row">
-                <div class="form-group">
-                  <label class="form-label" for="cf-joining-date">Joining Date <span class="req">*</span></label>
-                  <input id="cf-joining-date" type="date" class="form-control" required />
+
+              <div class="form-section">
+                <h2 class="form-section-title">Diet Profile</h2>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label class="form-label" for="cf-goal">Goal</label>
+                    <select id="cf-goal" class="form-control">
+                      <option value="">Not set yet</option>
+                      <option value="Weight Loss">Weight Loss</option>
+                      <option value="Weight Gain">Weight Gain</option>
+                      <option value="Muscle Building">Muscle Building</option>
+                      <option value="PCOS / Hormonal">PCOS / Hormonal</option>
+                      <option value="Diabetes Care">Diabetes Care</option>
+                      <option value="Thyroid Support">Thyroid Support</option>
+                      <option value="Postpartum Care">Postpartum Care</option>
+                      <option value="Maintenance">Maintenance</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="cf-diet-pref">Dietary Preference</label>
+                    <select id="cf-diet-pref" class="form-control">
+                      <option value="">Not set yet</option>
+                      <option value="Non-Vegetarian">Non-Vegetarian</option>
+                      <option value="Vegetarian">Vegetarian</option>
+                      <option value="Eggetarian">Eggetarian</option>
+                      <option value="Vegan">Vegan</option>
+                      <option value="Jain">Jain</option>
+                      <option value="Pescatarian">Pescatarian</option>
+                    </select>
+                  </div>
                 </div>
                 <div class="form-group">
-                  <label class="form-label" for="cf-expiry-date">Expiry Date <span class="req">*</span></label>
-                  <input id="cf-expiry-date" type="date" class="form-control" required />
+                  <label class="form-label" for="cf-allergies">Allergies / Medical Notes</label>
+                  <input id="cf-allergies" type="text" class="form-control" placeholder="e.g., Lactose, Peanuts, None" />
                 </div>
               </div>
-              <div id="err-cf-dates" class="form-error">Expiry date must be on or after joining date.</div>
-              <div class="form-group mt-12">
-                <label class="form-label" for="cf-notes">Approved Notes</label>
-                <textarea id="cf-notes" class="form-control" placeholder="Lifestyle, routine, or special instructions..."></textarea>
+
+              <div class="form-section">
+                <h2 class="form-section-title">Package &amp; Subscription</h2>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label class="form-label" for="cf-package-name">Package Name</label>
+                    <input id="cf-package-name" type="text" class="form-control" placeholder="e.g., 3-Month Reset" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="cf-package-price">Package Price (₹)</label>
+                    <input id="cf-package-price" type="number" min="0" step="1" class="form-control" placeholder="6000" />
+                    <div id="err-cf-price" class="form-error">Enter a valid amount.</div>
+                  </div>
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label class="form-label" for="cf-joining-date">Joining Date</label>
+                    <input id="cf-joining-date" type="date" class="form-control" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="cf-expiry-date">Expiry Date</label>
+                    <input id="cf-expiry-date" type="date" class="form-control" />
+                  </div>
+                </div>
+                <div id="err-cf-dates" class="form-error">Expiry date must be on or after joining date.</div>
+                <div class="form-group mt-12">
+                  <label class="form-label" for="cf-notes">Approved Notes</label>
+                  <textarea id="cf-notes" class="form-control" placeholder="Lifestyle, routine, or special instructions..."></textarea>
+                </div>
               </div>
-            </div>
+            </details>
 
             <button type="submit" id="cf-save-btn" class="btn btn-primary w-full">
               <i data-lucide="check" width="17" height="17"></i>
@@ -1606,7 +1660,7 @@
       <div class="detail-label mt-12">2. Submit Check-in (POST)</div>
       <div class="code-box" id="muse-spec-post"></div>
       <div class="card-soft mt-12 text-xs text-secondary">
-        <strong>Security Boundary:</strong> The Edge Function validates <code>Authorization: Bearer &lt;MUSE_API_SECRET&gt;</code>, enforces an allowlist of returned fields, writes only to <code>checkins</code>, and exposes zero endpoints to modify <code>payment_status</code>, edit <code>payments</code>, or delete <code>clients</code>.
+        <strong>Security Boundary:</strong> The Edge Function validates <code>Authorization: Bearer &lt;MUSE_API_SECRET&gt;</code>, enforces an allowlist of returned fields, writes only to allowed operations, and exposes zero endpoints to modify <code>payment_status</code>, edit <code>payments</code>, or delete <code>clients</code>.
       </div>
     </div>
   </div>
@@ -1748,17 +1802,12 @@
         return `${map.year}-${map.month}-${map.day}`;
       }
 
-      function addDaysISO(isoDate, days) {
-        const [y, m, d] = isoDate.split('-').map(Number);
-        const dt = new Date(Date.UTC(y, m - 1, d + days));
-        return dt.toISOString().slice(0, 10);
-      }
-
       function diffDaysFromToday(expiryISO) {
         if (!expiryISO) return null;
         const todayISO = getISTTodayISO();
         const [ty, tm, td] = todayISO.split('-').map(Number);
         const [ey, em, ed] = String(expiryISO).slice(0, 10).split('-').map(Number);
+        if (!ey || !em || !ed) return null;
         const tMs = Date.UTC(ty, tm - 1, td);
         const eMs = Date.UTC(ey, em - 1, ed);
         return Math.round((eMs - tMs) / 86400000);
@@ -1786,7 +1835,7 @@
       }
 
       function formatDateDisplay(isoStr) {
-        if (!isoStr) return '—';
+        if (!isoStr) return 'Not set';
         const clean = String(isoStr).slice(0, 10);
         const [y, m, d] = clean.split('-').map(Number);
         if (!y || !m || !d) return isoStr;
@@ -1821,15 +1870,29 @@
         return ((parts[0]?.[0] || '') + (parts[1]?.[0] || '')).toUpperCase() || '?';
       }
 
-      function isClientActive(client) {
+      function getSubscriptionState(client) {
         const days = diffDaysFromToday(client.expiry_date);
-        return days !== null && days >= 0;
+        if (days === null) return 'Pending Setup';
+        return days >= 0 ? 'Active' : 'Expired';
+      }
+
+      function isClientActive(client) {
+        return getSubscriptionState(client) === 'Active';
+      }
+
+      function isClientExpired(client) {
+        return getSubscriptionState(client) === 'Expired';
+      }
+
+      function hasMissingDetails(client) {
+        return !client.goal || !client.dietary_preference || !client.package_name || !client.expiry_date || !client.current_weight;
       }
 
       function computePaymentStatus(pkgPrice, paidAmt) {
         const price = Math.max(0, Number(pkgPrice) || 0);
         const paid = Math.max(0, Number(paidAmt) || 0);
-        if (price === 0 || paid >= price) return 'Paid';
+        if (price <= 0) return paid > 0 ? 'Paid' : 'Pending';
+        if (paid >= price) return 'Paid';
         if (paid > 0) return 'Partially Paid';
         return 'Pending';
       }
@@ -1838,6 +1901,13 @@
         if (status === 'Paid') return '<span class="badge badge-paid">Paid</span>';
         if (status === 'Partially Paid') return '<span class="badge badge-partial">Partially Paid</span>';
         return '<span class="badge badge-pending">Pending</span>';
+      }
+
+      function subBadgeHtml(client) {
+        const st = getSubscriptionState(client);
+        if (st === 'Active') return '<span class="badge badge-active">Active</span>';
+        if (st === 'Expired') return '<span class="badge badge-expired">Expired</span>';
+        return '<span class="badge badge-expired">Details Pending</span>';
       }
 
       function applyTheme(pref) {
@@ -2020,7 +2090,7 @@
             <div class="empty-state">
               <div class="empty-icon"><i data-lucide="users" width="22" height="22"></i></div>
               <div class="font-semibold mb-8">No clients yet</div>
-              <p class="text-sm text-muted" style="margin:0 0 14px;">Add your first diet client to start tracking payments, invoices, and diet plans.</p>
+              <p class="text-sm text-muted" style="margin:0 0 14px;">Add your first client with just their name &amp; phone number.</p>
               <button type="button" class="btn btn-primary btn-sm" id="empty-add-client">
                 <i data-lucide="user-plus" width="15" height="15"></i>
                 <span>Add First Client</span>
@@ -2032,13 +2102,17 @@
           return;
         }
 
-        container.innerHTML = `<div class="card">${recent.map(c => `
+        container.innerHTML = `<div class="card">${recent.map(c => {
+          const pkgLabel = c.package_name
+            ? `${esc(c.package_name)}${Number(c.package_price) > 0 ? ' • ' + formatINR(c.package_price) : ''}`
+            : 'Details pending';
+          return `
           <div class="recent-item" data-open-profile="${esc(c.id)}">
             <div class="flex items-center gap-10" style="min-width:0;flex:1;">
               <div class="avatar">${esc(getInitials(c.name))}</div>
               <div style="min-width:0;">
                 <div class="font-semibold truncate">${esc(c.name)}</div>
-                <div class="text-xs text-muted truncate">${esc(c.package_name || 'Standard Plan')} • ${formatINR(c.package_price)}</div>
+                <div class="text-xs text-muted truncate">${pkgLabel}</div>
               </div>
             </div>
             <div class="flex items-center gap-8">
@@ -2050,7 +2124,8 @@
               </a>
             </div>
           </div>
-        `).join('')}</div>`;
+        `;
+        }).join('')}</div>`;
       }
 
       function renderClients() {
@@ -2067,7 +2142,7 @@
           if (filter === 'Pending') return c.payment_status === 'Pending';
           if (filter === 'Partially Paid') return c.payment_status === 'Partially Paid';
           if (filter === 'Active') return isClientActive(c);
-          if (filter === 'Expired') return !isClientActive(c);
+          if (filter === 'Expired') return isClientExpired(c);
           return true;
         });
 
@@ -2084,7 +2159,7 @@
         }
 
         container.innerHTML = filtered.map(c => {
-          const active = isClientActive(c);
+          const priceDisplay = Number(c.package_price) > 0 ? formatINR(c.package_price) : 'Price not set';
           return `
             <div class="card">
               <div class="flex items-center justify-between gap-8">
@@ -2097,13 +2172,13 @@
                 </div>
                 <div class="flex flex-col" style="align-items:flex-end;gap:4px;">
                   ${paymentBadgeHtml(c.payment_status)}
-                  <span class="badge ${active ? 'badge-active' : 'badge-expired'}">${active ? 'Active' : 'Expired'}</span>
+                  ${subBadgeHtml(c)}
                 </div>
               </div>
 
               <div class="flex items-center justify-between mt-12 text-sm">
-                <span class="text-secondary truncate"><i data-lucide="target" width="13" height="13" style="vertical-align:-2px;margin-right:4px;color:var(--accent);"></i>${esc(c.goal || 'General')}</span>
-                <span class="font-bold">${formatINR(c.package_price)}</span>
+                <span class="text-secondary truncate"><i data-lucide="target" width="13" height="13" style="vertical-align:-2px;margin-right:4px;color:var(--accent);"></i>${esc(c.goal || 'Goal not added yet')}</span>
+                <span class="font-bold ${Number(c.package_price) > 0 ? '' : 'text-muted text-xs'}">${priceDisplay}</span>
               </div>
 
               <div class="client-card-actions">
@@ -2134,7 +2209,7 @@
         const paid = Number(client.paid_amount) || 0;
         const balance = Math.max(0, price - paid);
         const daysLeft = diffDaysFromToday(client.expiry_date);
-        let subText = '—';
+        let subText = 'Dates not set';
         let subClass = 'badge-expired';
         if (daysLeft !== null) {
           if (daysLeft > 0) {
@@ -2152,15 +2227,26 @@
         const clientInvoices = state.invoices.filter(i => i.client_id === client.id);
         const clientCheckins = state.checkins.filter(ch => ch.client_id === client.id).slice(0, 3);
         const isPaid = client.payment_status === 'Paid';
+        const incomplete = hasMissingDetails(client);
 
         $('client-profile-body').innerHTML = `
+          ${incomplete ? `
+            <div class="complete-banner">
+              <div>
+                <div class="text-sm font-bold text-accent">Client details pending</div>
+                <div class="text-xs text-secondary">Add age, weight, diet goal, package, or let Muse AI update it.</div>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" id="prof-complete-btn">Add Details</button>
+            </div>
+          ` : ''}
+
           <div class="card mb-12">
             <div class="flex items-center justify-between gap-10">
               <div class="flex items-center gap-12" style="min-width:0;">
                 <div class="avatar" style="width:46px;height:46px;font-size:17px;">${esc(getInitials(client.name))}</div>
                 <div style="min-width:0;">
                   <div class="font-bold text-lg truncate">${esc(client.name)}</div>
-                  <div class="text-xs text-muted">${esc(client.package_name || 'Diet Package')}</div>
+                  <div class="text-xs text-muted">${esc(client.package_name || 'No package assigned yet')}</div>
                   <div class="flex gap-6 mt-4">
                     ${paymentBadgeHtml(client.payment_status)}
                     <span class="badge ${subClass}">${esc(subText)}</span>
@@ -2178,7 +2264,7 @@
             <div class="profile-action-grid mt-8">
               <button type="button" class="btn btn-secondary btn-sm" id="prof-edit">
                 <i data-lucide="pencil" width="14" height="14"></i>
-                <span>Edit Client</span>
+                <span>${incomplete ? 'Add / Edit Details' : 'Edit Client'}</span>
               </button>
               <button type="button" class="btn btn-accent-soft btn-sm" id="prof-pay">
                 <i data-lucide="indian-rupee" width="14" height="14"></i>
@@ -2196,7 +2282,10 @@
           </div>
 
           <div class="card mb-12">
-            <h3 class="form-section-title">Personal Details</h3>
+            <div class="flex items-center justify-between mb-8">
+              <h3 class="form-section-title" style="margin:0;">Personal Details</h3>
+              <button type="button" class="text-link" data-edit-client="${esc(client.id)}">Edit</button>
+            </div>
             <div class="detail-grid">
               <div class="detail-item"><span class="detail-label">Name</span><span class="detail-value">${esc(client.name)}</span></div>
               <div class="detail-item"><span class="detail-label">Phone</span><span class="detail-value">${esc(client.phone || '—')}</span></div>
@@ -2209,7 +2298,10 @@
           </div>
 
           <div class="card mb-12">
-            <h3 class="form-section-title">Diet Details</h3>
+            <div class="flex items-center justify-between mb-8">
+              <h3 class="form-section-title" style="margin:0;">Diet Details</h3>
+              <button type="button" class="text-link" data-edit-client="${esc(client.id)}">Edit</button>
+            </div>
             <div class="detail-grid">
               <div class="detail-item"><span class="detail-label">Goal</span><span class="detail-value">${esc(client.goal || '—')}</span></div>
               <div class="detail-item"><span class="detail-label">Dietary Preference</span><span class="detail-value">${esc(client.dietary_preference || '—')}</span></div>
@@ -2224,7 +2316,7 @@
               ${paymentBadgeHtml(client.payment_status)}
             </div>
             <div class="detail-grid">
-              <div class="detail-item"><span class="detail-label">Package Price</span><span class="detail-value">${formatINR(price)}</span></div>
+              <div class="detail-item"><span class="detail-label">Package Price</span><span class="detail-value">${price > 0 ? formatINR(price) : 'Not set'}</span></div>
               <div class="detail-item"><span class="detail-label">Amount Paid</span><span class="detail-value text-accent">${formatINR(paid)}</span></div>
               <div class="detail-item"><span class="detail-label">Remaining Balance</span><span class="detail-value ${balance > 0 ? 'text-danger' : ''}">${formatINR(balance)}</span></div>
               <div class="detail-item"><span class="detail-label">Status</span><span class="detail-value">${esc(client.payment_status)}</span></div>
@@ -2247,7 +2339,10 @@
           </div>
 
           <div class="card mb-12">
-            <h3 class="form-section-title">Subscription</h3>
+            <div class="flex items-center justify-between mb-8">
+              <h3 class="form-section-title" style="margin:0;">Subscription</h3>
+              <button type="button" class="text-link" data-edit-client="${esc(client.id)}">Edit</button>
+            </div>
             <div class="detail-grid">
               <div class="detail-item"><span class="detail-label">Joining Date</span><span class="detail-value">${formatDateDisplay(client.joining_date)}</span></div>
               <div class="detail-item"><span class="detail-label">Expiry Date</span><span class="detail-value">${formatDateDisplay(client.expiry_date)}</span></div>
@@ -2272,6 +2367,8 @@
           ` : ''}
         `;
 
+        const compBtn = $('prof-complete-btn');
+        if (compBtn) compBtn.onclick = () => openClientForm(client);
         $('prof-edit').onclick = () => openClientForm(client);
         $('prof-pay').onclick = () => openPaymentSheet(client.id);
         $('prof-diet').onclick = () => openDietDetail(client.id);
@@ -2317,20 +2414,20 @@
           const price = Number(c.package_price) || 0;
           const paid = Number(c.paid_amount) || 0;
           const bal = Math.max(0, price - paid);
-          const pct = price > 0 ? Math.min(100, Math.round((paid / price) * 100)) : 100;
+          const pct = price > 0 ? Math.min(100, Math.round((paid / price) * 100)) : (paid > 0 ? 100 : 0);
 
           return `
             <div class="card" style="cursor:pointer;" data-open-payment="${esc(c.id)}">
               <div class="flex items-center justify-between gap-8">
                 <div style="min-width:0;">
                   <div class="font-bold truncate">${esc(c.name)}</div>
-                  <div class="text-xs text-muted truncate">${esc(c.package_name || 'Standard Package')}</div>
+                  <div class="text-xs text-muted truncate">${esc(c.package_name || 'Package not set')}</div>
                 </div>
                 ${paymentBadgeHtml(c.payment_status)}
               </div>
 
               <div class="flex items-center justify-between mt-12 text-xs">
-                <div><span class="text-muted">Package:</span> <strong>${formatINR(price)}</strong></div>
+                <div><span class="text-muted">Package:</span> <strong>${price > 0 ? formatINR(price) : 'Not set'}</strong></div>
                 <div><span class="text-muted">Paid:</span> <strong class="text-accent">${formatINR(paid)}</strong></div>
                 <div><span class="text-muted">Balance:</span> <strong class="${bal > 0 ? 'text-danger' : ''}">${formatINR(bal)}</strong></div>
               </div>
@@ -2348,7 +2445,7 @@
         if (!client) return;
 
         $('ps-client-name').textContent = client.name;
-        $('ps-package-name').textContent = client.package_name || 'Diet Package';
+        $('ps-package-name').textContent = client.package_name || 'No package set yet';
 
         const price = Number(client.package_price) || 0;
         const paid = Number(client.paid_amount) || 0;
@@ -2364,11 +2461,18 @@
               ${paymentBadgeHtml(client.payment_status)}
             </div>
             <div class="detail-grid" style="grid-template-columns:repeat(3,1fr);">
-              <div class="detail-item"><span class="detail-label">Package</span><span class="detail-value">${formatINR(price)}</span></div>
+              <div class="detail-item"><span class="detail-label">Package</span><span class="detail-value">${price > 0 ? formatINR(price) : 'Not set'}</span></div>
               <div class="detail-item"><span class="detail-label">Paid</span><span class="detail-value text-accent">${formatINR(paid)}</span></div>
               <div class="detail-item"><span class="detail-label">Balance</span><span class="detail-value ${balance > 0 ? 'text-danger' : ''}">${formatINR(balance)}</span></div>
             </div>
           </div>
+
+          ${price === 0 && !isPaid ? `
+            <div class="card-soft mb-12 flex items-center justify-between gap-8">
+              <span class="text-xs text-secondary">No package price set yet. You can set it now or record a direct payment below.</span>
+              <button type="button" id="ps-set-pkg" class="btn btn-soft btn-sm">Set Price</button>
+            </div>
+          ` : ''}
 
           ${isPaid ? `
             <button type="button" id="ps-gen-invoice" class="btn btn-primary w-full mb-12">
@@ -2380,7 +2484,7 @@
               <div class="form-row">
                 <div class="form-group">
                   <label class="form-label" for="pay-amount">Amount Received (₹) <span class="req">*</span></label>
-                  <input id="pay-amount" type="number" min="1" step="1" class="form-control" value="${balance}" required />
+                  <input id="pay-amount" type="number" min="1" step="1" class="form-control" value="${balance > 0 ? balance : ''}" placeholder="Enter amount" required />
                 </div>
                 <div class="form-group">
                   <label class="form-label" for="pay-method">Method</label>
@@ -2412,10 +2516,12 @@
                   <i data-lucide="plus-circle" width="16" height="16"></i>
                   <span>Save Payment</span>
                 </button>
-                <button type="button" id="btn-mark-paid" class="btn btn-primary w-full">
-                  <i data-lucide="check-circle-2" width="16" height="16"></i>
-                  <span>MARK AS PAID (${formatINR(balance)})</span>
-                </button>
+                ${balance > 0 ? `
+                  <button type="button" id="btn-mark-paid" class="btn btn-primary w-full">
+                    <i data-lucide="check-circle-2" width="16" height="16"></i>
+                    <span>MARK AS PAID (${formatINR(balance)})</span>
+                  </button>
+                ` : ''}
               </div>
             </form>
           `}
@@ -2453,6 +2559,14 @@
           </div>
         `;
 
+        const setPkgBtn = $('ps-set-pkg');
+        if (setPkgBtn) {
+          setPkgBtn.onclick = () => {
+            closeSheet('sheet-payment');
+            openClientForm(client);
+          };
+        }
+
         if (isPaid) {
           $('ps-gen-invoice').onclick = () => generateAndSaveInvoice(client.id);
         } else {
@@ -2481,14 +2595,17 @@
             });
           };
 
-          $('btn-mark-paid').onclick = async () => {
-            await recordPaymentTransaction(client, {
-              amount: balance,
-              method: $('pay-method').value,
-              reference: $('pay-ref').value.trim(),
-              notes: $('pay-notes').value.trim() || 'Marked as fully paid'
-            });
-          };
+          const markBtn = $('btn-mark-paid');
+          if (markBtn) {
+            markBtn.onclick = async () => {
+              await recordPaymentTransaction(client, {
+                amount: balance,
+                method: $('pay-method').value,
+                reference: $('pay-ref').value.trim(),
+                notes: $('pay-notes').value.trim() || 'Marked as fully paid'
+              });
+            };
+          }
         }
 
         openSheet('sheet-payment');
@@ -2525,7 +2642,7 @@
                   <div class="avatar">${esc(getInitials(c.name))}</div>
                   <div style="min-width:0;">
                     <div class="font-bold truncate">${esc(c.name)}</div>
-                    <div class="text-xs text-muted truncate">${esc(c.goal || 'General')} • ${esc(c.dietary_preference || 'Any')}</div>
+                    <div class="text-xs text-muted truncate">${esc(c.goal || 'Goal not set')} • ${esc(c.dietary_preference || 'Preference not set')}</div>
                   </div>
                 </div>
                 ${latest
@@ -2745,8 +2862,9 @@ Content-Type: application/json
           } else if (days !== null && days <= 5) {
             alerts.push({ type: 'expiring', client: c, title: `${c.name}'s plan expires soon`, sub: days === 0 ? 'Expires today' : `${days}d remaining` });
           }
-          if (c.payment_status !== 'Paid') {
-            const bal = Math.max(0, (Number(c.package_price) || 0) - (Number(c.paid_amount) || 0));
+          const price = Number(c.package_price) || 0;
+          if (price > 0 && c.payment_status !== 'Paid') {
+            const bal = Math.max(0, price - (Number(c.paid_amount) || 0));
             alerts.push({ type: 'payment', client: c, title: `Pending balance: ${c.name}`, sub: `${formatINR(bal)} due` });
           }
         });
@@ -2774,7 +2892,10 @@ Content-Type: application/json
 
       function openClientForm(client = null) {
         const isEdit = Boolean(client);
-        $('client-form-title').textContent = isEdit ? 'Edit Client' : 'Add New Client';
+        $('client-form-title').textContent = isEdit ? 'Edit Client Details' : 'Add New Client';
+        $('cf-quick-hint').classList.toggle('hidden', isEdit);
+        $('cf-optional-details').open = isEdit;
+
         $('cf-id').value = client?.id || '';
         $('cf-name').value = client?.name || '';
         $('cf-phone').value = client?.phone || '';
@@ -2783,15 +2904,13 @@ Content-Type: application/json
         $('cf-height').value = client?.height || '';
         $('cf-current-weight').value = client?.current_weight ?? '';
         $('cf-target-weight').value = client?.target_weight ?? '';
-        $('cf-goal').value = client?.goal || 'Weight Loss';
-        $('cf-diet-pref').value = client?.dietary_preference || 'Non-Vegetarian';
+        $('cf-goal').value = client?.goal || '';
+        $('cf-diet-pref').value = client?.dietary_preference || '';
         $('cf-allergies').value = client?.allergies || '';
-        $('cf-package-name').value = client?.package_name || '1-Month Diet Plan';
-        $('cf-package-price').value = client?.package_price ?? '';
-
-        const today = getISTTodayISO();
-        $('cf-joining-date').value = client?.joining_date ? String(client.joining_date).slice(0, 10) : today;
-        $('cf-expiry-date').value = client?.expiry_date ? String(client.expiry_date).slice(0, 10) : addDaysISO(today, 30);
+        $('cf-package-name').value = client?.package_name || '';
+        $('cf-package-price').value = client?.package_price > 0 ? client.package_price : '';
+        $('cf-joining-date').value = client?.joining_date ? String(client.joining_date).slice(0, 10) : '';
+        $('cf-expiry-date').value = client?.expiry_date ? String(client.expiry_date).slice(0, 10) : '';
         $('cf-notes').value = client?.notes || '';
 
         document.querySelectorAll('#client-form .form-error').forEach(el => el.classList.remove('show'));
@@ -2804,23 +2923,32 @@ Content-Type: application/json
         const name = $('cf-name').value.trim();
         const phone = $('cf-phone').value.trim();
         const digits = phone.replace(/\D/g, '');
-        const pkgName = $('cf-package-name').value.trim();
-        const pkgPrice = Number($('cf-package-price').value);
-        const joiningDate = $('cf-joining-date').value;
-        const expiryDate = $('cf-expiry-date').value;
+        const pkgName = $('cf-package-name').value.trim() || null;
+        const pkgPriceStr = $('cf-package-price').value.trim();
+        const pkgPrice = pkgPriceStr === '' ? 0 : Number(pkgPriceStr);
+        const joiningDate = $('cf-joining-date').value || null;
+        const expiryDate = $('cf-expiry-date').value || null;
 
         let valid = true;
         $('err-cf-name').classList.toggle('show', !name);
         if (!name) valid = false;
+
         $('err-cf-phone').classList.toggle('show', digits.length < 10 || digits.length > 15);
         if (digits.length < 10 || digits.length > 15) valid = false;
-        $('err-cf-package').classList.toggle('show', !pkgName);
-        if (!pkgName) valid = false;
-        $('err-cf-price').classList.toggle('show', isNaN(pkgPrice) || pkgPrice < 0 || $('cf-package-price').value === '');
-        if (isNaN(pkgPrice) || pkgPrice < 0 || $('cf-package-price').value === '') valid = false;
-        const badDates = !joiningDate || !expiryDate || expiryDate < joiningDate;
+
+        const badPrice = pkgPriceStr !== '' && (isNaN(pkgPrice) || pkgPrice < 0);
+        $('err-cf-price').classList.toggle('show', badPrice);
+        if (badPrice) {
+          $('cf-optional-details').open = true;
+          valid = false;
+        }
+
+        const badDates = Boolean(joiningDate && expiryDate && expiryDate < joiningDate);
         $('err-cf-dates').classList.toggle('show', badDates);
-        if (badDates) valid = false;
+        if (badDates) {
+          $('cf-optional-details').open = true;
+          valid = false;
+        }
 
         if (!valid) {
           showToast('Please fix the highlighted fields.', 'error');
@@ -2839,8 +2967,8 @@ Content-Type: application/json
           height: $('cf-height').value.trim() || null,
           current_weight: $('cf-current-weight').value ? Number($('cf-current-weight').value) : null,
           target_weight: $('cf-target-weight').value ? Number($('cf-target-weight').value) : null,
-          goal: $('cf-goal').value,
-          dietary_preference: $('cf-diet-pref').value,
+          goal: $('cf-goal').value || null,
+          dietary_preference: $('cf-diet-pref').value || null,
           allergies: $('cf-allergies').value.trim() || null,
           package_name: pkgName,
           package_price: pkgPrice,
@@ -2858,7 +2986,7 @@ Content-Type: application/json
           if (id) {
             const { error } = await sb.from('clients').update(payload).eq('id', id);
             if (error) throw error;
-            showToast('Client updated successfully!', 'success');
+            showToast('Client details updated!', 'success');
           } else {
             const { data, error } = await sb.from('clients').insert([payload]).select().single();
             if (error) throw error;
@@ -2924,11 +3052,17 @@ Content-Type: application/json
           if (sumErr) throw sumErr;
 
           const totalPaid = (allPay || []).reduce((acc, row) => acc + (Number(row.amount) || 0), 0);
-          const newStatus = computePaymentStatus(client.package_price, totalPaid);
+          const effectivePrice = Number(client.package_price) > 0 ? Number(client.package_price) : totalPaid;
+          const newStatus = computePaymentStatus(effectivePrice, totalPaid);
+
+          const updateFields = { paid_amount: totalPaid, payment_status: newStatus };
+          if (!client.package_price || Number(client.package_price) === 0) {
+            updateFields.package_price = totalPaid;
+          }
 
           const { error: updErr } = await sb
             .from('clients')
-            .update({ paid_amount: totalPaid, payment_status: newStatus })
+            .update(updateFields)
             .eq('id', client.id);
           if (updErr) throw updErr;
 
@@ -3037,9 +3171,12 @@ Content-Type: application/json
         doc.text(`Goal: ${client.goal || 'Wellness'}`, 24, rowY + 6);
 
         doc.setTextColor(75, 85, 99);
-        doc.text(`${formatDateDisplay(client.joining_date)} - ${formatDateDisplay(client.expiry_date)}`, 105, rowY);
+        const periodText = client.joining_date && client.expiry_date
+          ? `${formatDateDisplay(client.joining_date)} - ${formatDateDisplay(client.expiry_date)}`
+          : 'Standard Plan';
+        doc.text(periodText, 105, rowY);
 
-        const totalAmt = Number(client.package_price) || 0;
+        const totalAmt = Number(client.package_price) || Number(client.paid_amount) || 0;
         const formattedAmt = 'Rs. ' + totalAmt.toLocaleString('en-IN');
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(11);
@@ -3108,7 +3245,7 @@ Content-Type: application/json
           const { error: dbErr } = await sb.from('invoices').insert([{
             client_id: client.id,
             invoice_number: invoiceNumber,
-            amount: Number(client.package_price) || 0,
+            amount: Number(client.package_price) || Number(client.paid_amount) || 0,
             pdf_path: storageSaved ? pdfPath : null,
             invoice_date: today,
             status: 'Paid'
@@ -3119,7 +3256,7 @@ Content-Type: application/json
           showToast(
             storageSaved
               ? `Invoice ${invoiceNumber} generated & saved to cloud!`
-              : `Invoice ${invoiceNumber} downloaded! (Run the SQL bucket setup for cloud PDF backup.)`,
+              : `Invoice ${invoiceNumber} downloaded!`,
             'success'
           );
 
@@ -3494,6 +3631,13 @@ Content-Type: application/json
 
           if (e.target.classList.contains('sheet-backdrop')) {
             e.target.classList.remove('open');
+            return;
+          }
+
+          const editBtn = e.target.closest('[data-edit-client]');
+          if (editBtn) {
+            const client = state.clients.find(c => c.id === editBtn.dataset.editClient);
+            if (client) openClientForm(client);
             return;
           }
 
