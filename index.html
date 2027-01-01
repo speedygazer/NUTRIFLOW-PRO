@@ -3690,5 +3690,786 @@ Content-Type: application/json
       document.addEventListener('DOMContentLoaded', init);
     })();
   </script>
+  <!-- ========================================================= -->
+<!-- DAN FIT: PREVIOUS WORKOUT HISTORY & SET SYNC ENGINE FIX   -->
+<!-- ========================================================= -->
+<script>
+(() => {
+  // =========================================================
+  // 1. CENTRALIZED PREVIOUS-HISTORY CACHE & QUERY ENGINE
+  //    Cache Key: clientId -> Map(exerciseKey -> PrevRecord)
+  //    Lookup Priority: permanent exercise_library_id -> canonical name fallback
+  // =========================================================
+  const prevCacheByClient = new Map(); // clientId -> { loadedAt, byLibId: Map, byCanonName: Map, allTimeBestByKey: Map }
+  let activePrevToken = 0;
+  let activePrevClientId = null;
+  let prevLoadStatus = 'idle'; // 'idle' | 'loading' | 'ready' | 'error'
+  let sessionSaveLock = false;
+
+  function fmtNumClean(n) {
+    const v = Math.round(Number(n) * 100) / 100;
+    return Number.isInteger(v) ? String(v) : (Math.abs(v * 10 - Math.round(v * 10)) < 0.001 ? v.toFixed(1) : v.toFixed(2));
+  }
+
+  function inferExerciseMeta(exName, libId) {
+    const rec = getCentralEx(libId, exName);
+    const std = rec?.exercise_name || stdExName(exName || '');
+    const timed = !!(rec?.is_timed || isTimedName(std));
+    const eq = (rec?.equipment || '').toLowerCase();
+    const n = std.toLowerCase();
+    const isAssisted = /assist/i.test(n);
+    const isBodyweight = !isAssisted && (rec?.exercise_type === 'Bodyweight' || eq === 'bodyweight' || /push[- ]?up|pull[- ]?up|chin[- ]?up|dip|crunch|leg raise|glute bridge|bird dog|burpee|mountain climber|back extension/i.test(n));
+
+    let convention = rec?.loading_convention || '';
+    try {
+      const savedConv = JSON.parse(localStorage.getItem('danfit_loading_conventions') || '{}')[normStr(std)];
+      if (savedConv) convention = savedConv;
+    } catch (e) {}
+
+    if (!convention) {
+      if (isAssisted) convention = 'Assisted';
+      else if (isBodyweight) convention = 'Bodyweight';
+      else if (/single[- ]arm|one[- ]arm|concentration/i.test(n)) convention = 'Single-Arm Dumbbell';
+      else if (/single[- ]leg|bulgarian|split squat|lunge/i.test(n) && (eq.includes('dumbbell') || /dumbbell|\bdb\b/i.test(n))) convention = 'Dumbbell (Per Hand)';
+      else if (eq.includes('dumbbell') || /dumbbell|\bdb\b/i.test(n)) convention = 'Dumbbell (Per Hand)';
+      else if (eq.includes('barbell') || eq.includes('ez-bar') || /barbell|ez[- ]bar|straight bar/i.test(n)) convention = 'Barbell (Total)';
+      else if (eq.includes('cable') || /cable|pulldown|pushdown|face pull|crossover/i.test(n)) convention = 'Cable Stack';
+      else convention = 'Machine Resistance';
+    }
+    return { rec, libId: rec?.id || libId || null, stdName: std, timed, isBodyweight, isAssisted, convention };
+  }
+
+  function resolveSetWeightType(rawWeight, rawReps, meta, savedWeightType, isGroupPT) {
+    if (savedWeightType) return savedWeightType;
+    if (meta.timed) return 'Timed';
+    const hasW = rawWeight !== null && rawWeight !== undefined && rawWeight !== '';
+    const w = hasW ? Number(rawWeight) : null;
+    if (meta.isAssisted) return 'Assisted';
+    if (meta.isBodyweight) {
+      if (w !== null && w > 0) return 'Weighted Bodyweight';
+      return 'Bodyweight';
+    }
+    if (w !== null && w > 0) return 'Weighted';
+    if (isGroupPT && Number(rawReps) > 0) return 'RepsOnly';
+    // Non-bodyweight exercise with null or 0 weight -> NEVER fabricate "BW"!
+    return 'MissingWeight';
+  }
+
+  function formatPreviousSetLabel(setRec, meta, isGroupPT) {
+    if (!setRec) return null;
+    const setNo = setRec.set_number;
+    const w = setRec.weight; // number | null
+    const r = setRec.reps;   // number | null
+    const wt = setRec.weight_type;
+    const conv = setRec.loading_convention || meta.convention;
+
+    if (meta.timed || wt === 'Timed') {
+      if (r === null || r <= 0) return { text: `Prev S${setNo}: Incomplete previous record`, usable: false, tone: 'warn' };
+      return { text: `Prev S${setNo}: ${fmtTimeLabel(r)} (${fmtMMSS(r)})`, usable: true, tone: 'ok' };
+    }
+
+    if (r === null || r <= 0) {
+      return { text: `Prev S${setNo}: Incomplete previous record`, usable: false, tone: 'warn' };
+    }
+
+    if (wt === 'Bodyweight') {
+      return { text: `Prev S${setNo}: Bodyweight × ${r} reps`, usable: true, tone: 'ok' };
+    }
+    if (wt === 'Weighted Bodyweight') {
+      return w !== null && w > 0
+        ? { text: `Prev S${setNo}: Bodyweight + ${fmtNumClean(w)} kg × ${r} reps`, usable: true, tone: 'ok' }
+        : { text: `Prev S${setNo}: Bodyweight × ${r} reps`, usable: true, tone: 'ok' };
+    }
+    if (wt === 'Assisted') {
+      return w !== null && w > 0
+        ? { text: `Prev S${setNo}: ${fmtNumClean(w)} kg assistance × ${r} reps`, usable: true, tone: 'ok' }
+        : { text: `Prev S${setNo}: Assisted × ${r} reps`, usable: true, tone: 'ok' };
+    }
+    if (wt === 'RepsOnly' || (isGroupPT && (w === null || w <= 0))) {
+      return { text: `Prev S${setNo}: ${r} reps`, usable: true, tone: 'ok' };
+    }
+    if (wt === 'MissingWeight' || w === null || w <= 0) {
+      return { text: `Prev S${setNo}: Incomplete previous record (${r} reps, load missing)`, usable: false, tone: 'warn' };
+    }
+
+    // Weighted set preserving exact loading convention
+    const wStr = fmtNumClean(w);
+    if (conv === 'Dumbbell (Per Hand)') return { text: `Prev S${setNo}: ${wStr} kg/hand × ${r} reps`, usable: true, tone: 'ok' };
+    if (conv === 'Single-Arm Dumbbell') return { text: `Prev S${setNo}: ${wStr} kg/arm × ${r} reps`, usable: true, tone: 'ok' };
+    if (conv === 'Barbell (Total)' || conv === 'Dumbbell (Combined)') return { text: `Prev S${setNo}: ${wStr} kg total × ${r} reps`, usable: true, tone: 'ok' };
+    return { text: `Prev S${setNo}: ${wStr} kg × ${r} reps`, usable: true, tone: 'ok' };
+  }
+
+  const PrevHistoryEngine = {
+    invalidate(clientId = null) {
+      if (clientId) prevCacheByClient.delete(clientId);
+      else prevCacheByClient.clear();
+    },
+
+    async loadForClient(clientId, excludeSessionId = null, force = false) {
+      if (!clientId || !supabaseClient) return null;
+      if (!force && !excludeSessionId && prevCacheByClient.has(clientId)) {
+        return prevCacheByClient.get(clientId);
+      }
+
+      const clientObj = allClients.find(c => c.id === clientId);
+      const isGroupPT = parseClientMeta(clientObj).type === 'Group PT';
+
+      // 1) Fetch ONLY genuinely Completed sessions sorted strictly by session_date DESC, end_time DESC, created_at DESC, id DESC
+      const { data: compSessions, error: sErr } = await supabaseClient
+        .from('sessions')
+        .select('id,session_date,end_time,created_at,status')
+        .eq('client_id', clientId)
+        .eq('status', 'Completed')
+        .order('session_date', { ascending: false })
+        .order('end_time', { ascending: false, nullsFirst: false })
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false });
+
+      if (sErr) throw sErr;
+
+      const eligibleSessions = (compSessions || []).filter(s => s.id !== excludeSessionId);
+      const byLibId = new Map();
+      const byCanonName = new Map();
+      const allTimeBestByKey = new Map();
+
+      if (!eligibleSessions.length) {
+        const emptyBundle = { clientId, loadedAt: Date.now(), byLibId, byCanonName, allTimeBestByKey };
+        if (!excludeSessionId) prevCacheByClient.set(clientId, emptyBundle);
+        return emptyBundle;
+      }
+
+      // 2) Fetch ALL sets for those completed sessions in clean chunks (no 400-row cutoff!)
+      const sessionIds = eligibleSessions.map(s => s.id);
+      const allSets = [];
+      const CHUNK = 80;
+      for (let i = 0; i < sessionIds.length; i += CHUNK) {
+        const slice = sessionIds.slice(i, i + CHUNK);
+        const { data: chunkSets, error: stErr } = await supabaseClient
+          .from('sets')
+          .select('id,session_id,exercise_library_id,exercise_name,set_number,set_type,actual_weight_kg,actual_reps,is_completed,weight_type,loading_convention,created_at')
+          .eq('client_id', clientId)
+          .in('session_id', slice)
+          .order('set_number', { ascending: true })
+          .order('created_at', { ascending: true });
+        if (stErr) throw stErr;
+        if (chunkSets?.length) allSets.push(...chunkSets);
+      }
+
+      // Group sets by session_id for exact chronological scanning
+      const setsBySession = new Map();
+      allSets.forEach(st => {
+        if (st.is_completed === false) return; // Exclude uncompleted/skipped sets
+        if (!setsBySession.has(st.session_id)) setsBySession.set(st.session_id, []);
+        setsBySession.get(st.session_id).push(st);
+      });
+
+      // Walk sessions from MOST RECENT completed to OLDEST
+      for (const sess of eligibleSessions) {
+        const sRows = setsBySession.get(sess.id);
+        if (!sRows || !sRows.length) continue;
+
+        // Group this session's sets by exercise identity (permanent exercise_library_id first, then canonical name)
+        const exGroups = new Map();
+        sRows.forEach(st => {
+          const meta = inferExerciseMeta(st.exercise_name, st.exercise_library_id);
+          const libId = st.exercise_library_id || meta.libId;
+          const canonKey = normStr(meta.stdName);
+          if (!libId && !canonKey) return;
+
+          const rawW = st.actual_weight_kg;
+          const rawR = st.actual_reps;
+          const w = (rawW === null || rawW === undefined || rawW === '') ? null : Number(rawW);
+          const r = (rawR === null || rawR === undefined || rawR === '') ? null : Number(rawR);
+
+          // Skip completely empty 0x0 / null rows so they never hijack a valid earlier workout
+          if (!meta.timed && (r === null || r <= 0) && (w === null || w <= 0)) return;
+          if (meta.timed && (r === null || r <= 0)) return;
+
+          const wt = resolveSetWeightType(w, r, meta, st.weight_type, isGroupPT);
+          const gKey = libId ? `id::${libId}` : `name::${canonKey}`;
+          if (!exGroups.has(gKey)) {
+            exGroups.set(gKey, { libId, canonKey, meta, sessionId: sess.id, sessionDate: sess.session_date, sets: new Map() });
+          }
+          const grp = exGroups.get(gKey);
+          const sNum = Math.max(1, Number(st.set_number || (grp.sets.size + 1)));
+
+          // Keep the first valid row per set_number (prevents duplicate set rows colliding)
+          if (!grp.sets.has(sNum)) {
+            grp.sets.set(sNum, {
+              set_number: sNum,
+              weight: w,
+              reps: r,
+              set_type: st.set_type || 'Working',
+              weight_type: wt,
+              loading_convention: st.loading_convention || meta.convention
+            });
+          }
+
+          // Track all-time best weighted set for live PR badge
+          if (!meta.timed && w !== null && w > 0 && r !== null && r > 0 && (st.set_type || 'Working') !== 'Warm-up') {
+            const keysToUpdate = [];
+            if (libId) keysToUpdate.push(`id::${libId}`);
+            if (canonKey) keysToUpdate.push(`name::${canonKey}`);
+            keysToUpdate.forEach(bk => {
+              const cur = allTimeBestByKey.get(bk);
+              if (!cur || w > cur.w || (w === cur.w && r > cur.r)) allTimeBestByKey.set(bk, { w, r });
+            });
+          }
+        });
+
+        // For each exercise in this session, record ONLY if we haven't already found a more recent valid completed session
+        exGroups.forEach(grp => {
+          if (!grp.sets.size) return;
+          const record = {
+            sessionId: grp.sessionId,
+            sessionDate: grp.sessionDate,
+            libId: grp.libId,
+            canonKey: grp.canonKey,
+            meta: grp.meta,
+            sets: grp.sets
+          };
+          if (grp.libId && !byLibId.has(grp.libId)) byLibId.set(grp.libId, record);
+          if (grp.canonKey && !byCanonName.has(grp.canonKey)) byCanonName.set(grp.canonKey, record);
+        });
+      }
+
+      const bundle = { clientId, loadedAt: Date.now(), byLibId, byCanonName, allTimeBestByKey };
+      if (!excludeSessionId) prevCacheByClient.set(clientId, bundle);
+      return bundle;
+    },
+
+    getForExercise(bundle, ex) {
+      if (!bundle || !ex) return null;
+      const meta = inferExerciseMeta(ex.exercise_name, ex.exercise_library_id);
+      if (meta.libId && bundle.byLibId.has(meta.libId)) return bundle.byLibId.get(meta.libId);
+      const ck = normStr(meta.stdName);
+      if (ck && bundle.byCanonName.has(ck)) return bundle.byCanonName.get(ck);
+      return null;
+    },
+
+    getBestForExercise(bundle, ex) {
+      if (!bundle || !ex) return null;
+      const meta = inferExerciseMeta(ex.exercise_name, ex.exercise_library_id);
+      if (meta.libId && bundle.allTimeBestByKey.has(`id::${meta.libId}`)) return bundle.allTimeBestByKey.get(`id::${meta.libId}`);
+      const ck = normStr(meta.stdName);
+      if (ck && bundle.allTimeBestByKey.has(`name::${ck}`)) return bundle.allTimeBestByKey.get(`name::${ck}`);
+      return null;
+    }
+  };
+
+  let activePrevBundle = null;
+
+  // =========================================================
+  // 2. NON-BLOCKING ASYNC LOAD WITH REQUEST-VERSION GUARD
+  // =========================================================
+  async function loadPreviousHistoryForActiveSession(clientId, force = false) {
+    const token = ++activePrevToken;
+    activePrevClientId = clientId;
+    activePrevBundle = null;
+    prevLoadStatus = 'loading';
+    refreshAllPreviousSlotsInDOM();
+
+    try {
+      const bundle = await PrevHistoryEngine.loadForClient(clientId, null, force);
+      // Race-condition guard: discard stale response if client switched or newer request fired
+      if (token !== activePrevToken || selectedClient?.id !== clientId) return;
+
+      activePrevBundle = bundle;
+      prevLoadStatus = 'ready';
+
+      // Sync global allTimeBestMap for PR checks
+      allTimeBestMap = {};
+      bundle.allTimeBestByKey.forEach((val, key) => {
+        if (key.startsWith('name::')) allTimeBestMap[key.slice(6)] = val;
+      });
+
+      refreshAllPreviousSlotsInDOM();
+    } catch (err) {
+      if (token !== activePrevToken) return;
+      prevLoadStatus = 'error';
+      refreshAllPreviousSlotsInDOM();
+      showToast('Could not load previous workout data: ' + (err.message || 'Network error'), true);
+    }
+  }
+
+  function buildPrevSlotHTML(ei, si, ex, setNumber, isGroupPT) {
+    const meta = inferExerciseMeta(ex.exercise_name, ex.exercise_library_id);
+
+    if (prevLoadStatus === 'loading') {
+      return `<span class="text-[10px] font-medium text-skyDark animate-pulse">Loading previous performance...</span>`;
+    }
+    if (prevLoadStatus === 'error') {
+      return `<span class="text-[10px] font-medium text-rose-500">Failed to load previous data</span><button type="button" onclick="retryLoadPrevHistory()" class="text-[10px] font-bold text-skyDark underline ml-2">Retry</button>`;
+    }
+
+    const prevRec = PrevHistoryEngine.getForExercise(activePrevBundle, ex);
+    if (!prevRec) {
+      return `<span class="text-[10px] font-medium text-muted">No previous record</span>`;
+    }
+
+    const setRec = prevRec.sets.get(Number(setNumber));
+    if (!setRec) {
+      return `<span class="text-[10px] font-medium text-muted">No previous set record</span>`;
+    }
+
+    const formatted = formatPreviousSetLabel(setRec, meta, isGroupPT);
+    if (!formatted) return `<span class="text-[10px] font-medium text-muted">No previous set record</span>`;
+
+    const colorCls = formatted.tone === 'warn' ? 'text-amber-600' : 'text-muted';
+    const useBtn = (!meta.timed && formatted.usable)
+      ? `<button type="button" onclick="applyPreviousSetToInput(${ei},${si})" class="px-2 py-0.5 rounded-lg bg-sky/12 border border-sky/30 text-skyDark text-[9px] font-extrabold active:scale-95 transition shrink-0">Use Prev</button>`
+      : '';
+
+    return `<span class="text-[10px] font-medium ${colorCls} leading-snug">${esc(formatted.text)}</span>${useBtn}`;
+  }
+
+  // Updates ONLY the previous-reference DOM slots without disturbing active typing!
+  function refreshAllPreviousSlotsInDOM() {
+    if (!selectedClient || !Array.isArray(activeLoggerExercises)) return;
+    const isGrp = parseClientMeta(selectedClient).type === 'Group PT';
+
+    activeLoggerExercises.forEach((ex, ei) => {
+      if (ex.is_circuit || ex.completedToday || ex.hiddenToday) return;
+      ex.sets.forEach((st, si) => {
+        const slot = document.getElementById(`prev-ref-slot-${ei}-${si}`);
+        if (slot) {
+          slot.innerHTML = buildPrevSlotHTML(ei, si, ex, st.set_number, isGrp);
+        }
+      });
+    });
+  }
+
+  window.retryLoadPrevHistory = function() {
+    if (selectedClient) loadPreviousHistoryForActiveSession(selectedClient.id, true);
+  };
+
+  // Explicit user-triggered "Use Prev" button (never auto-overwrites!)
+  window.applyPreviousSetToInput = function(ei, si) {
+    const ex = activeLoggerExercises[ei], st = ex?.sets?.[si];
+    if (!ex || !st) return;
+    const prevRec = PrevHistoryEngine.getForExercise(activePrevBundle, ex);
+    const setRec = prevRec?.sets?.get(Number(st.set_number));
+    if (!setRec) return showToast('No previous set available.', true);
+
+    const wInp = document.getElementById(`log-wt-${ei}-${si}`);
+    const rInp = document.getElementById(`log-rp-${ei}-${si}`);
+
+    if (wInp && setRec.weight !== null && setRec.weight_type !== 'Bodyweight' && setRec.weight_type !== 'RepsOnly') {
+      wInp.value = setRec.weight;
+      st.actual_weight_kg = String(setRec.weight);
+    } else if (wInp && setRec.weight_type === 'Bodyweight') {
+      wInp.value = '0';
+      st.actual_weight_kg = '0';
+    }
+    if (rInp && setRec.reps !== null && setRec.reps > 0) {
+      rInp.value = setRec.reps;
+      st.actual_reps = String(setRec.reps);
+    }
+    checkPRAndDone(ei, si);
+    showToast(`Applied Previous Set #${st.set_number}`);
+  };
+
+  // =========================================================
+  // 3. PATCH WORKOUT START, RENDER, PR CHECK & QUICK-ADD
+  // =========================================================
+  window.vx4ConfirmStartExistingSession = async function() {
+    if (!selectedClient || (!bItems.length && !bCircuits.length)) return showToast('Select at least 1 exercise', true);
+    vx4SyncPreviewInputs();
+    vx4CloseBuilder();
+
+    const cid = selectedClient.id;
+    const st = getClientSessionStats(selectedClient), meta = parseClientMeta(selectedClient);
+    activeLoggerSessionNumber = st.current + 1;
+    activeLoggerDay = { id: bDayId, name: bDayName };
+    promptedSets = new Set();
+    sessionPRs = new Map();
+    prevSetsMap = {};
+    allTimeBestMap = {};
+
+    loggerMemberAttendance = (meta.type !== '1 on 1' && meta.members.length)
+      ? meta.members.map((m, i) => ({ memberIdx: i, name: m.name, present: true, currentSessions: Number(m.sessions ?? st.current) }))
+      : [];
+    renderLoggerAttendanceCheckboxes();
+
+    document.getElementById('logger-session-num-badge').textContent = `Session #${activeLoggerSessionNumber}/${st.limit} ✎`;
+    document.getElementById('logger-day-title').textContent = `${selectedClient.full_name} • ${bDayName}`;
+    document.getElementById('logger-date').value = new Date().toISOString().split('T')[0];
+    document.getElementById('logger-notes').value = '';
+    document.getElementById('rest-timer-display').textContent = 'Ready';
+    document.getElementById('rest-sound-toggle').textContent = localStorage.getItem('danfit_rest_sound') === 'off' ? '🔇' : '🔊';
+
+    buildLiveCircuitQueue(bCircuits);
+
+    const cirList = bCircuits.map(ce => ({
+      exercise_name: ce.exercise_name, muscle_group: ce.tempo || 'Circuit',
+      is_circuit: true, is_timed: false, timer_sec: ce.rest_duration_seconds || 30,
+      completedToday: false, hiddenToday: false,
+      sets: [{ set_number: 1, actual_weight_kg: 0, actual_reps: ce.rest_duration_seconds || 30, set_type: 'Working' }]
+    }));
+
+    const stdList = bItems.map(it => {
+      const exMeta = inferExerciseMeta(it.name, it.libId);
+      return {
+        exercise_library_id: exMeta.libId,
+        exercise_name: exMeta.stdName,
+        muscle_group: it.g,
+        primary_muscle: it.s,
+        loading_convention: exMeta.convention,
+        is_bodyweight: exMeta.isBodyweight,
+        is_circuit: false,
+        is_timed: it.isTimed || exMeta.timed,
+        timer_sec: it.dur || 60,
+        completedToday: false,
+        hiddenToday: false,
+        sets: Array.from({ length: Math.max(1, it.sets) }, (_, i) => (it.isTimed || exMeta.timed)
+          ? { set_number: i + 1, actual_weight_kg: 0, actual_reps: 0, set_type: 'Working', _plank: makePlankState(it.dur || 60) }
+          : { set_number: i + 1, actual_weight_kg: '', actual_reps: '', set_type: 'Working' })
+      };
+    });
+
+    activeLoggerExercises = [...cirList, ...stdList];
+
+    // Show loading state immediately, open modal fast, then hydrate exact previous sets asynchronously
+    prevLoadStatus = 'loading';
+    activePrevBundle = null;
+    renderLoggerExercises();
+
+    document.getElementById('session-logger-modal').classList.remove('hidden');
+    document.getElementById('float-timer-fab').classList.remove('hidden');
+    document.getElementById('float-timer-fab').classList.add('flex');
+    loggerStartTime = Date.now();
+    clearInterval(loggerTimerInt);
+    loggerTimerInt = setInterval(() => {
+      document.getElementById('logger-timer').textContent = fmtMMSS((Date.now() - loggerStartTime) / 1000);
+    }, 1000);
+
+    loadPreviousHistoryForActiveSession(cid, false);
+  };
+
+  // Override renderLoggerExercises to inject ID-bound previous slots, Use Prev button & clean states
+  window.renderLoggerExercises = function() {
+    const box = document.getElementById('logger-exercises-container');
+    if (!box || !selectedClient) return;
+    const isGrp = parseClientMeta(selectedClient).type === 'Group PT';
+    if (!activeLoggerExercises.length) {
+      box.innerHTML = `<div class="bg-cardSoft border border-line rounded-2xl p-4 text-center text-xs text-muted">No exercises yet.</div>`;
+      return;
+    }
+
+    const hidden = [], completed = [];
+    const cardsHtml = activeLoggerExercises.map((ex, ei) => {
+      if (ex.completedToday) { completed.push({ ei, name: ex.exercise_name }); return ''; }
+      if (ex.hiddenToday) { hidden.push({ ei, name: ex.exercise_name }); return ''; }
+      const rec = getCentralEx(ex.exercise_library_id, ex.exercise_name);
+      const dispName = rec?.exercise_name || ex.exercise_name;
+      const g = rec?.muscle_group || ex.muscle_group || 'Full Body';
+      const s = rec?.subdivision || ex.primary_muscle || g;
+      const hdrCtrl = `<div class="flex items-center gap-1 shrink-0 pt-0.5"><button type="button" onclick="moveLoggerExercise(${ei},-1)" class="w-6 h-6 rounded-lg bg-card border border-line text-[10px] font-bold">↑</button><button type="button" onclick="moveLoggerExercise(${ei},1)" class="w-6 h-6 rounded-lg bg-card border border-line text-[10px] font-bold">↓</button></div>`;
+
+      if (ex.is_circuit) {
+        return `<div data-ex-idx="${ei}" data-active-ex="1" class="bg-cardSoft border border-line rounded-2xl p-3 flex justify-between items-center gap-2"><div class="flex items-center gap-2 min-w-0">${hdrCtrl}<span class="wrap-title text-xs font-bold">${ei + 1}. ${esc(dispName)}</span></div><span class="px-2 py-0.5 rounded-full bg-sky text-white text-[10px] font-bold shrink-0">⏱ ${ex.timer_sec}s</span></div>`;
+      }
+
+      if (ex.is_timed) {
+        return `<div data-ex-idx="${ei}" data-active-ex="1" class="bg-cardSoft border border-line rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex items-start gap-2 min-w-0 flex-1">${hdrCtrl}<div class="min-w-0 flex-1"><div class="wrap-title text-sm font-extrabold">${ei + 1}. ${esc(dispName)} <span class="text-skyDark font-bold text-xs">— ${esc(g)}</span></div><div class="mt-0.5"><span class="sub-badge">${esc(s)}</span></div></div></div>
+            <div class="flex gap-1 shrink-0"><button type="button" onclick="addSetToLoggerExercise(${ei})" class="bg-card border border-line text-skyDark text-[10px] font-bold px-2 py-1 rounded-lg">+Set</button><button type="button" onclick="toggleHideExerciseToday(${ei})" class="bg-card border border-line text-muted text-[10px] font-bold px-2 py-1 rounded-lg">👁</button></div>
+          </div>
+          <div class="space-y-2">${ex.sets.map((st, si) => {
+            const p = st._plank || (st._plank = makePlankState(ex.timer_sec || 60)), m = Math.floor(p.actual / 60), sc = p.actual % 60;
+            return `<div class="bg-card border border-line rounded-2xl p-3 space-y-2">
+              <div class="flex justify-between items-center"><span class="text-xs font-extrabold text-skyDark">Set ${st.set_number} of ${ex.sets.length}</span><span id="pk-stat-${ei}-${si}" class="px-2 py-0.5 rounded-full border text-[10px] font-extrabold ${statusBadgeCss(p.status)}">${p.status}</span></div>
+              <div class="text-center"><div id="pk-big-${ei}-${si}" class="text-3xl font-mono font-extrabold">${fmtMMSS(p.remSec)}</div><div class="text-[11px] text-muted mt-0.5">Planned: <strong id="pk-plan-${ei}-${si}" class="text-ink">${fmtTimeLabel(p.planned)}</strong> • Actual: <strong id="pk-act-${ei}-${si}" class="text-skyDark">${p.actual > 0 ? `${fmtMMSS(p.actual)} (${fmtTimeLabel(p.actual)})` : '00:00'}</strong></div></div>
+              <div class="grid grid-cols-5 gap-1">${[30, 45, 60, 90, 120].map(sec => `<button type="button" onclick="plankSetPlanned(${ei},${si},${sec})" class="py-1 rounded-lg bg-cardSoft border border-line text-[10px] font-bold">${sec}s</button>`).join('')}</div>
+              <div class="grid grid-cols-3 gap-1.5"><button type="button" id="pk-start-${ei}-${si}" onclick="plankStartPause(${ei},${si})" class="bg-sky text-white font-bold py-2 rounded-xl text-xs">${p.running ? '⏸ Pause' : '▶ Start'}</button><button type="button" onclick="plankStop(${ei},${si})" class="bg-emerald-500 text-white font-bold py-2 rounded-xl text-xs">■ Stop</button><button type="button" onclick="plankReset(${ei},${si})" class="bg-cardSoft border border-line text-muted font-bold py-2 rounded-xl text-xs">↻</button></div>
+              <div class="flex justify-between items-center gap-2 text-[10px]">
+                <div id="prev-ref-slot-${ei}-${si}" class="flex items-center gap-1.5 min-w-0">${buildPrevSlotHTML(ei, si, ex, st.set_number, isGrp)}</div>
+                <button type="button" onclick="plankToggleManual(${ei},${si})" class="text-skyDark font-bold underline shrink-0">✎ Edit Actual</button>
+              </div>
+              <div id="pk-man-${ei}-${si}" class="${p.manualOpen ? '' : 'hidden'} bg-cardSoft border border-sky/30 rounded-xl p-2 space-y-2"><div class="grid grid-cols-3 gap-1.5"><div><label class="text-[9px] text-muted">Min</label><input id="pk-m-${ei}-${si}" type="number" min="0" value="${m}" class="w-full rounded-lg px-1.5 py-1 text-xs text-center font-bold" /></div><div><label class="text-[9px] text-muted">Sec</label><input id="pk-s-${ei}-${si}" type="number" min="0" max="59" value="${sc}" class="w-full rounded-lg px-1.5 py-1 text-xs text-center font-bold" /></div><div><label class="text-[9px] text-muted">Status</label><select id="pk-ov-${ei}-${si}" class="w-full rounded-lg px-1 py-1 text-[10px] font-bold"><option value="AUTO">Auto</option><option>Completed</option><option>Completed Early</option><option>Exceeded Target</option><option>Not Completed</option></select></div></div><button type="button" onclick="plankSaveManual(${ei},${si})" class="w-full bg-sky text-white font-bold py-1.5 rounded-lg text-xs">Save Actual Hold</button></div>
+            </div>`;
+          }).join('')}</div>
+          <button type="button" id="ex-done-btn-${ei}" onclick="markExerciseDone(${ei})" class="hidden w-full py-2.5 rounded-xl bg-emerald-500 text-white font-extrabold text-xs">✓ DONE — Finish ${esc(dispName)}</button>
+        </div>`;
+      }
+
+      const exMeta = inferExerciseMeta(dispName, ex.exercise_library_id);
+      const wtPlaceholder = exMeta.isBodyweight ? 'BW/+kg' : 'kg';
+
+      return `<div data-ex-idx="${ei}" data-active-ex="1" class="bg-cardSoft border border-line rounded-2xl p-3.5 space-y-2">
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex items-start gap-2 min-w-0 flex-1">${hdrCtrl}<div class="min-w-0 flex-1"><div class="wrap-title text-sm font-extrabold">${ei + 1}. ${esc(dispName)} <span class="text-skyDark font-bold text-xs">— ${esc(g)}</span></div><div class="flex items-center gap-1.5 flex-wrap mt-0.5"><span class="sub-badge">${esc(s)}</span><span class="text-[10px] text-muted">${esc(exMeta.convention)}</span></div></div></div>
+          <div class="flex gap-1 shrink-0"><button type="button" onclick="addSetToLoggerExercise(${ei})" class="bg-card border border-line text-skyDark text-[10px] font-bold px-2 py-1 rounded-lg">+Set</button><button type="button" onclick="toggleHideExerciseToday(${ei})" class="bg-card border border-line text-muted text-[10px] font-bold px-2 py-1 rounded-lg">👁</button></div>
+        </div>
+        <div class="grid grid-cols-12 gap-1 text-[10px] font-bold text-muted px-2"><div class="col-span-2">SET</div>${isGrp ? `<div class="col-span-6 text-center">REPS</div>` : `<div class="col-span-4 text-center">WEIGHT</div><div class="col-span-3 text-center">REPS</div>`}<div class="${isGrp ? 'col-span-3' : 'col-span-2'}">TYPE</div><div class="col-span-1"></div></div>
+        <div class="space-y-1.5">${ex.sets.map((st, si) => `
+          <div class="grid grid-cols-12 gap-1 items-center bg-card border border-line rounded-xl px-2 py-1.5">
+            <div class="col-span-2 text-xs font-bold text-skyDark">#${st.set_number}</div>
+            ${isGrp
+              ? `<div class="col-span-6"><input id="log-rp-${ei}-${si}" type="number" value="${st.actual_reps}" oninput="checkPRAndDone(${ei},${si})" onchange="maybeTriggerRestPopup(${ei},${si})" placeholder="reps" class="w-full rounded-lg py-1 text-xs text-center font-bold" /></div>`
+              : `<div class="col-span-4"><input id="log-wt-${ei}-${si}" type="number" step="0.5" value="${st.actual_weight_kg}" oninput="checkPRAndDone(${ei},${si})" onchange="maybeTriggerRestPopup(${ei},${si})" placeholder="${wtPlaceholder}" class="w-full rounded-lg py-1 text-xs text-center font-bold" /></div><div class="col-span-3"><input id="log-rp-${ei}-${si}" type="number" value="${st.actual_reps}" oninput="checkPRAndDone(${ei},${si})" onchange="maybeTriggerRestPopup(${ei},${si})" placeholder="reps" class="w-full rounded-lg py-1 text-xs text-center font-bold" /></div>`}
+            <div class="${isGrp ? 'col-span-3' : 'col-span-2'}"><select id="log-tp-${ei}-${si}" class="w-full rounded-lg px-1 py-1 text-[10px] font-semibold"><option value="Working" ${st.set_type === 'Working' ? 'selected' : ''}>W</option><option value="Warm-up" ${st.set_type === 'Warm-up' ? 'selected' : ''}>Wu</option><option value="Dropset" ${st.set_type === 'Dropset' ? 'selected' : ''}>D</option></select></div>
+            <div class="col-span-1 text-right"><button type="button" onclick="removeSetFromLoggerExercise(${ei},${si})" class="text-muted text-xs font-bold">✕</button></div>
+          </div>
+          <div class="flex items-center justify-between gap-2 px-2 -mt-0.5 mb-0.5 min-h-[18px]">
+            <div id="prev-ref-slot-${ei}-${si}" class="flex items-center gap-2 min-w-0 flex-1">${buildPrevSlotHTML(ei, si, ex, st.set_number, isGrp)}</div>
+            <span id="pr-b-${ei}-${si}" class="hidden px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/50 text-amber-600 text-[9px] font-extrabold shrink-0">🏆 NEW PR!</span>
+          </div>`).join('')}</div>
+        <button type="button" id="ex-done-btn-${ei}" onclick="markExerciseDone(${ei})" class="hidden w-full py-2.5 rounded-xl bg-emerald-500 text-white font-extrabold text-xs">✓ DONE — Finish ${esc(dispName)}</button>
+      </div>`;
+    }).join('');
+
+    const compBar = completed.length ? `<div class="bg-emerald-500/10 border border-emerald-500/30 rounded-2xl p-3 space-y-1.5"><div class="flex justify-between text-xs font-bold text-emerald-600"><span>✓ Completed (${completed.length})</span><span class="text-[10px] text-muted">Tap to Undo</span></div><div class="flex flex-wrap gap-1.5">${completed.map(c => `<button type="button" onclick="undoExerciseDone(${c.ei})" class="px-2.5 py-1 rounded-lg bg-card border border-emerald-500/30 text-[11px] font-bold">↺ ${esc(c.name)}</button>`).join('')}</div></div>` : '';
+    const hidBar = hidden.length ? `<div class="bg-cardSoft border border-line rounded-2xl p-3 space-y-1.5"><div class="flex justify-between text-xs"><span class="font-bold text-muted">Hidden Today (${hidden.length})</span><button type="button" onclick="restoreAllHiddenExercises()" class="text-[11px] font-bold text-skyDark">Show All</button></div><div class="flex flex-wrap gap-1.5">${hidden.map(h => `<button type="button" onclick="toggleHideExerciseToday(${h.ei})" class="px-2.5 py-1 rounded-lg bg-card border border-line text-[11px] font-semibold">+ ${esc(h.name)}</button>`).join('')}</div></div>` : '';
+    box.innerHTML = cardsHtml + compBar + hidBar;
+    activeLoggerExercises.forEach((_, ei) => checkDoneBtn(ei));
+  };
+
+  // Update PR detection & Done button so bodyweight exercises can complete without weight
+  window.checkPRAndDone = function(ei, si) {
+    const ex = activeLoggerExercises[ei];
+    if (!ex || !selectedClient) return;
+    const isGrp = parseClientMeta(selectedClient).type === 'Group PT';
+    if (!isGrp && !ex.is_timed) {
+      const w = Number(document.getElementById(`log-wt-${ei}-${si}`)?.value || 0);
+      const r = Number(document.getElementById(`log-rp-${ei}-${si}`)?.value || 0);
+      const best = PrevHistoryEngine.getBestForExercise(activePrevBundle, ex);
+      const isPR = !!(best && w > 0 && r > 0 && (w > best.w || (w === best.w && r > best.r)));
+      document.getElementById(`pr-b-${ei}-${si}`)?.classList.toggle('hidden', !isPR);
+      if (isPR) sessionPRs.set(ex.exercise_name, `${w}kg×${r}`);
+    }
+    checkDoneBtn(ei);
+  };
+
+  window.checkDoneBtn = function(ei) {
+    const ex = activeLoggerExercises[ei], btn = document.getElementById(`ex-done-btn-${ei}`);
+    if (!ex || !btn || !selectedClient) return;
+    const isGrp = parseClientMeta(selectedClient).type === 'Group PT';
+    const meta = inferExerciseMeta(ex.exercise_name, ex.exercise_library_id);
+    const done = ex.is_timed
+      ? ex.sets.every(st => st._plank && st._plank.actual > 0)
+      : ex.sets.every((_, si) => {
+          const r = Number(document.getElementById(`log-rp-${ei}-${si}`)?.value || 0);
+          const w = document.getElementById(`log-wt-${ei}-${si}`)?.value.trim() || '';
+          return (isGrp || meta.isBodyweight) ? r > 0 : (r > 0 && w !== '');
+        });
+    btn.classList.toggle('hidden', !done);
+  };
+
+  // =========================================================
+  // 4. CLEAN SESSION SAVING (NEVER SAVES BLANK SETS AS "BW x 0")
+  // =========================================================
+  window.finalizeAndSaveRatedSession = async function() {
+    if (sessionSaveLock || !selectedClient || !activeLoggerDay) return;
+    sessionSaveLock = true;
+    try {
+      const cid = selectedClient.id;
+      const isGrp = parseClientMeta(selectedClient).type === 'Group PT';
+      const before1RM = window.StrengthEngine ? await window.StrengthEngine.computeForClient(selectedClient, { period: 'all', muscle: 'All', exercise: 'All' }, false) : null;
+
+      const dur = loggerStartTime ? Math.floor((Date.now() - loggerStartTime) / 1000) : 0;
+      const dt = document.getElementById('logger-date').value || new Date().toISOString().split('T')[0];
+      const signed = loggerSignerList.filter(s => s.hasSigned && s.dataUrl).map(s => ({ name: s.name, dataUrl: s.dataUrl, rating: s.rating || 5 }));
+      const avg = signed.length ? Math.round(signed.reduce((a, s) => a + s.rating, 0) / signed.length) : 5;
+      const st = getClientSessionStats(selectedClient);
+      let notes = document.getElementById('logger-notes').value.trim();
+      if (sessionPRs.size) notes = `🏆 PRs: ${Array.from(sessionPRs.entries()).map(([k, v]) => `${k} (${v})`).join(', ')}${notes ? ' | ' + notes : ''}`;
+      const rTxt = signed.map(s => `${s.name}: ${s.rating}★`).join(', ');
+
+      const { data: sRow, error } = await supabaseClient.from('sessions').insert([{
+        client_id: cid, workout_day_id: activeLoggerDay.id,
+        workout_day_name_snapshot: `${activeLoggerDay.name} (Session #${activeLoggerSessionNumber}/${st.limit} • ${'★'.repeat(avg)})`,
+        session_date: dt, end_time: new Date().toISOString(), total_duration_seconds: dur, status: 'Completed',
+        signature_data_url: signed[0]?.dataUrl || null, signature_storage_path: JSON.stringify({ rating: avg, signatures: signed }),
+        signature_timestamp: new Date().toISOString(), trainer_notes: notes ? `${rTxt} — ${notes}` : `Ratings: ${rTxt}`
+      }]).select().single();
+      if (error) return showToast(error.message, true);
+
+      const meta = parseClientMeta(selectedClient);
+      meta.sessionOffset = activeLoggerSessionNumber - (st.loggedCount + 1);
+      if (meta.type !== '1 on 1' && meta.members.length) {
+        loggerMemberAttendance.forEach(a => {
+          if (meta.members[a.memberIdx]) meta.members[a.memberIdx].sessions = a.present ? a.currentSessions + 1 : a.currentSessions;
+        });
+      }
+
+      const toLog = activeLoggerExercises.filter(e => !e.hiddenToday);
+      const sePayload = toLog.map((ex, i) => {
+        const em = inferExerciseMeta(ex.exercise_name, ex.exercise_library_id);
+        return {
+          session_id: sRow.id, client_id: cid,
+          exercise_library_id: em.libId,
+          exercise_name: em.stdName,
+          muscle_group: ex.is_timed ? 'Timed' : (ex.muscle_group || em.rec?.muscle_group || 'General'),
+          exercise_order: i + 1
+        };
+      });
+
+      const [, seRes] = await Promise.all([
+        supabaseClient.from('clients').update({ package_type: serializeClientMeta(meta) }).eq('id', cid),
+        sePayload.length ? supabaseClient.from('session_exercises').insert(sePayload).select('id,exercise_order') : Promise.resolve({ data: [] })
+      ]);
+
+      const seByOrd = new Map((seRes.data || []).map(r => [r.exercise_order, r.id]));
+      const allSetRows = [];
+      toLog.forEach((ex, i) => {
+        const seId = seByOrd.get(i + 1); if (!seId) return;
+        const em = inferExerciseMeta(ex.exercise_name, ex.exercise_library_id);
+
+        ex.sets.forEach((sr, j) => {
+          const setNum = sr.set_number || (j + 1);
+          if (ex.is_timed || ex.is_circuit) {
+            const sec = Number(sr.actual_reps || 0);
+            if (sec <= 0 && !ex.is_circuit) return; // Skip untouched timed set
+            allSetRows.push({
+              session_exercise_id: seId, session_id: sRow.id, client_id: cid,
+              exercise_library_id: em.libId, exercise_name: em.stdName,
+              set_number: setNum, set_type: sr.set_type || 'Working',
+              actual_weight_kg: 0, actual_reps: sec, is_completed: true,
+              weight_type: 'Timed', loading_convention: em.convention
+            });
+            return;
+          }
+
+          const rawW = String(sr.actual_weight_kg ?? '').trim();
+          const rawR = String(sr.actual_reps ?? '').trim();
+          const w = rawW === '' ? null : Number(rawW);
+          const r = rawR === '' ? null : Number(rawR);
+
+          // CRITICAL: Do NOT save untouched blank sets as 0 kg x 0 reps!
+          if ((w === null || w === 0) && (r === null || r <= 0)) return;
+          if (r === null || r <= 0) return;
+
+          const wType = resolveSetWeightType(w, r, em, null, isGrp);
+          const storedW = (wType === 'Bodyweight' || wType === 'RepsOnly') ? 0 : (wType === 'MissingWeight' ? null : w);
+          allSetRows.push({
+            session_exercise_id: seId, session_id: sRow.id, client_id: cid,
+            exercise_library_id: em.libId, exercise_name: em.stdName,
+            set_number: setNum, set_type: sr.set_type || 'Working',
+            actual_weight_kg: storedW, actual_reps: r, is_completed: true,
+            weight_type: wType, loading_convention: em.convention
+          });
+        });
+      });
+
+      if (allSetRows.length) await supabaseClient.from('sets').insert(allSetRows);
+
+      // Invalidate both Previous-History and 1RM caches for this client
+      PrevHistoryEngine.invalidate(cid);
+      if (window.StrengthEngine) window.StrengthEngine.invalidate(cid);
+
+      closeSessionLogger();
+      showToast(`Session #${activeLoggerSessionNumber} saved!`);
+
+      // Trigger automatic 1RM PR check toast if new PR achieved
+      if (window.StrengthEngine && before1RM) {
+        const after1RM = await window.StrengthEngine.computeForClient(selectedClient, { period: 'all', muscle: 'All', exercise: 'All' }, true);
+        const prevBest = new Map(before1RM.exercises.map(e => [e.name, e.best.est1RM]));
+        const hits = after1RM.exercises.filter(e => prevBest.has(e.name) && e.best.est1RM > prevBest.get(e.name) + 0.01);
+        if (hits.length) setTimeout(() => showToast(`🏆 NEW PR! ${hits[0].name}: ${hits[0].best.est1RM} kg Est. 1RM`), 800);
+      }
+
+      await refreshAllData(false);
+      openClientProfile(cid, 'sessions');
+    } finally {
+      sessionSaveLock = false;
+    }
+  };
+
+  // =========================================================
+  // 5. INVALIDATE CACHE ON HISTORY EDIT, DELETE & CLIENT SWITCH
+  // =========================================================
+  window.vxSaveEditHistory = async function() {
+    if (!ehSession) return;
+    syncEhDOM();
+    const newName = document.getElementById('vx-eh-name').value.trim();
+    if (!newName) return showToast('Name required', true);
+    const rat = Number(document.getElementById('vx-eh-rating').value || 5);
+    const notes = document.getElementById('vx-eh-notes').value.trim();
+    const btn = document.getElementById('vx-eh-save-btn');
+    btn.textContent = 'Saving...'; btn.disabled = true;
+
+    try {
+      const cid = ehSession.client_id;
+      const isGrp = parseClientMeta(allClients.find(c => c.id === cid)).type === 'Group PT';
+      let suf = ehSuffix; if (suf.includes('★')) suf = suf.replace(/★+/g, '★'.repeat(rat));
+      let sigP = ehSession.signature_storage_path;
+      try { const p = JSON.parse(sigP || ''); if (p && !Array.isArray(p)) { p.rating = rat; sigP = JSON.stringify(p); } } catch (e) {}
+
+      await Promise.all([
+        supabaseClient.from('sessions').update({ workout_day_name_snapshot: `${newName}${suf}`, trainer_notes: notes || null, signature_storage_path: sigP }).eq('id', ehSession.id),
+        supabaseClient.from('sets').delete().eq('session_id', ehSession.id),
+        supabaseClient.from('session_exercises').delete().eq('session_id', ehSession.id)
+      ]);
+
+      const valid = ehExs.filter(e => e.exercise_name);
+      if (valid.length) {
+        const sePayload = valid.map((ex, i) => {
+          const em = inferExerciseMeta(ex.exercise_name, null);
+          return { session_id: ehSession.id, client_id: cid, exercise_library_id: em.libId, exercise_name: em.stdName, muscle_group: ex.is_timed ? 'Timed' : (em.rec?.muscle_group || 'General'), exercise_order: i + 1 };
+        });
+        const { data: seRows } = await supabaseClient.from('session_exercises').insert(sePayload).select('id,exercise_order');
+        const seByOrd = new Map((seRows || []).map(r => [r.exercise_order, r.id]));
+        const allSets = [];
+        valid.forEach((ex, i) => {
+          const seId = seByOrd.get(i + 1); if (!seId) return;
+          const em = inferExerciseMeta(ex.exercise_name, null);
+          ex.sets.forEach((st, j) => {
+            const w = ex.is_timed ? 0 : (st.actual_weight_kg === '' || st.actual_weight_kg === null ? null : Number(st.actual_weight_kg));
+            const r = Number(st.actual_reps || 0);
+            if (!ex.is_timed && r <= 0 && (w === null || w <= 0)) return;
+            const wt = ex.is_timed ? 'Timed' : resolveSetWeightType(w, r, em, null, isGrp);
+            allSets.push({
+              session_exercise_id: seId, session_id: ehSession.id, client_id: cid,
+              exercise_library_id: em.libId, exercise_name: em.stdName,
+              set_number: j + 1, set_type: st.set_type || 'Working',
+              actual_weight_kg: (wt === 'Bodyweight' || wt === 'RepsOnly') ? 0 : (wt === 'MissingWeight' ? null : w),
+              actual_reps: r, is_completed: r > 0,
+              weight_type: wt, loading_convention: em.convention
+            });
+          });
+        });
+        if (allSets.length) await supabaseClient.from('sets').insert(allSets);
+      }
+
+      PrevHistoryEngine.invalidate(cid);
+      if (window.StrengthEngine) window.StrengthEngine.invalidate(cid);
+      ehDirty = false;
+      document.getElementById('vx-edit-history-modal').classList.add('hidden');
+      showToast('Workout history & previous records updated!');
+      await refreshAllData(false);
+      switchProfileTab('sessions');
+    } finally {
+      btn.textContent = 'Save Changes'; btn.disabled = false;
+    }
+  };
+
+  const prevDelPastSession = window.deletePastSession;
+  window.deletePastSession = async function(id) {
+    const cid = selectedClient?.id;
+    await prevDelPastSession(id);
+    if (cid) {
+      PrevHistoryEngine.invalidate(cid);
+      if (window.StrengthEngine) window.StrengthEngine.invalidate(cid);
+    }
+  };
+
+  // Isolate client previous state immediately when switching client profiles
+  const prevOpenClient = window.openClientProfile;
+  window.openClientProfile = function(id, initialTab = 'overview') {
+    if (activePrevClientId && activePrevClientId !== id) {
+      activePrevToken++;
+      activePrevBundle = null;
+      prevLoadStatus = 'idle';
+    }
+    return prevOpenClient(id, initialTab);
+  };
+
+  window.PrevHistoryEngine = PrevHistoryEngine;
+})();
+</script>
+
 </body>
 </html>
